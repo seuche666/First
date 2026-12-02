@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Klartext-HTTP ist nur für den Abgleich mit der eigenen NAS über Tailscale nötig (z. B. http://100.x.x.x:8091).
+  Android kann hier keine Adressbereiche festlegen; die eigentliche Sperre steckt im Abgleich-Client
+  (sync/TailscaleGuard.kt): Er verbindet sich nur mit Tailscale-Adressen (100.64.0.0/10, *.ts.net).
+  Die Kartenkacheln (OpenStreetMap) laufen unverändert über HTTPS.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

@@ -37,6 +37,15 @@ interface StopDao {
     @Query("DELETE FROM milestones")
     suspend fun deleteAllMilestones()
 
+    @Query("SELECT * FROM milestones WHERE id = :id")
+    suspend fun getMilestone(id: String): MilestoneEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMilestone(milestone: MilestoneEntity)
+
+    @Query("DELETE FROM milestones WHERE id = :id")
+    suspend fun deleteMilestone(id: String)
+
     // ---------- Übernachtungsplätze ----------
 
     @Query("SELECT * FROM overnight_places ORDER BY id")
@@ -83,6 +92,9 @@ interface StopDao {
 
     @Query("DELETE FROM overnight_stays WHERE id = :id")
     suspend fun deleteStay(id: Long)
+
+    @Update
+    suspend fun updateStay(stay: OvernightStayEntity)
 
     @Query("DELETE FROM overnight_stays")
     suspend fun deleteAllStays()

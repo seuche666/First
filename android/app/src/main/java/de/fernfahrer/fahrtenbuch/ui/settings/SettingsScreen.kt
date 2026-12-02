@@ -66,6 +66,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit = {}, onOpenExpenses: (
     val reportReminder by vm.reportReminder.collectAsStateWithLifecycle()
     val work by vm.workSettings.collectAsStateWithLifecycle()
     val mapSettings by vm.mapSettings.collectAsStateWithLifecycle()
+    val synced by vm.syncAccount.collectAsStateWithLifecycle()
     var confirmDeleteTracks by remember { mutableStateOf(false) }
     var name by remember(savedName) { mutableStateOf(savedName) }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -122,6 +123,8 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit = {}, onOpenExpenses: (
                 }
             }
 
+            item { SyncSection() }
+
             item {
                 SectionCard(title = "Spesentabelle", icon = Icons.Rounded.Euro) {
                     Text(
@@ -155,8 +158,13 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit = {}, onOpenExpenses: (
             item {
                 SectionCard(title = "Datensicherung", icon = Icons.Rounded.Backup) {
                     Text(
-                        "Alle Daten liegen nur auf diesem Handy. Speichere regelmäßig eine Sicherung, " +
-                            "z. B. in Google Drive oder per E-Mail – und vor allem vor einem Handywechsel.",
+                        if (synced != null) {
+                            "Deine Daten liegen auf diesem Gerät und auf deiner NAS (die NAS wird dort gesichert). " +
+                                "Eine eigene Sicherungsdatei kannst du trotzdem jederzeit speichern."
+                        } else {
+                            "Alle Daten liegen nur auf diesem Handy. Speichere regelmäßig eine Sicherung, " +
+                                "z. B. in Google Drive oder per E-Mail – und vor allem vor einem Handywechsel."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -190,6 +198,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit = {}, onOpenExpenses: (
             item {
                 MapSettingsCard(
                     map = mapSettings,
+                    synced = synced != null,
                     onChange = vm::setMapSettings,
                     onPermissionsChanged = vm::syncTracking,
                     onDeleteTracks = { confirmDeleteTracks = true },
@@ -230,7 +239,8 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit = {}, onOpenExpenses: (
                         Icon(Icons.Rounded.Lock, null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            "Kein Konto, kein Server: Alle Daten bleiben auf deinem Gerät. Internet nur für die Kartenbilder.",
+                            "Kein fremder Server: Alle Daten bleiben auf deinem Gerät – und, wenn du den Abgleich " +
+                                "einrichtest, auf deiner eigenen NAS (nur über Tailscale). Sonst Internet nur für die Kartenbilder.",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -282,7 +292,9 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit = {}, onOpenExpenses: (
                 } ?: ""
                 Text(
                     "Die Sicherung enthält ${Format.days(data.days.size)}$range$tracksText.\n\n" +
-                        "Alle aktuellen Einträge auf diesem Handy werden dabei ersetzt.",
+                        "Alle aktuellen Einträge auf diesem Handy werden dabei ersetzt." +
+                        if (synced != null) "\n\nAchtung: Der Abgleich ist eingerichtet – die Wiederherstellung gilt " +
+                            "auch für die NAS und das andere Gerät." else "",
                 )
             },
             confirmButton = { TextButton(onClick = vm::confirmRestore) { Text("Wiederherstellen") } },

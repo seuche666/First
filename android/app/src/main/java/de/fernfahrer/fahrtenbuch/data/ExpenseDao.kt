@@ -52,6 +52,9 @@ interface ExpenseDao {
     @Query("DELETE FROM expense_rates")
     suspend fun deleteAllRates()
 
+    @Query("DELETE FROM expense_years WHERE year = :year")
+    suspend fun deleteYear(year: Int)
+
     @Query("DELETE FROM expense_years")
     suspend fun deleteAllYears()
 }

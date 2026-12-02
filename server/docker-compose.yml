@@ -1,0 +1,14 @@
+# Eigene PocketBase nur für das Fahrtenbuch (Synology Container Manager, Projekt „fahrtenbuch“,
+# Pfad /docker/fahrtenbuch). Die PocketBase der anderen App (Port 8090) bleibt unberührt.
+# Erreichbar nur über Tailscale: http://<Tailscale-IP der NAS>:8091  (Dashboard: …:8091/_/)
+services:
+  fahrtenbuch:
+    image: ghcr.io/muchobien/pocketbase:latest
+    container_name: fahrtenbuch
+    restart: unless-stopped
+    command: ["--migrationsDir=/pb_migrations"]
+    ports:
+      - "8091:8090"
+    volumes:
+      - ./pb_data:/pb_data
+      - ./pb_migrations:/pb_migrations

@@ -138,9 +138,13 @@ class MainViewModel(
     }
 
     val mapSettings: StateFlow<MapSettings> = settings.map
+
+    /** Anmeldung an der NAS (null = Abgleich nicht eingerichtet). */
+    val syncAccount: StateFlow<de.fernfahrer.fahrtenbuch.data.SyncAccount?> = settings.syncAccount
     fun setMapSettings(value: MapSettings) {
         settings.setMapSettings(value)
         syncTracking()
+        app?.let { de.fernfahrer.fahrtenbuch.sync.SyncService.update(it, settings) }
     }
 
     /** Aufzeichnung an Arbeitszeit, Einstellungen und Berechtigungen anpassen. */
@@ -200,6 +204,8 @@ class MainViewModel(
     fun dismissCelebration() = milestoneState.dismissCelebration()
 
     init {
+        // Nach dem Ersetzen durch die Daten der NAS: erreichte Meilensteine still übernehmen
+        app?.sync?.onReplacedFromNas = { milestoneState.silenceNext() }
         // Meldungen des WorkControllers (GPS) weiterreichen
         viewModelScope.launch { work.messages.collect { showMessage(it) } }
         // „Arbeit beenden“ aus der Benachrichtigung
@@ -448,7 +454,11 @@ class MainViewModel(
                 repo.replaceAll(data)
                 if (data.driverName.isNotBlank()) settings.setDriverName(data.driverName)
                 data.workSettings?.let { settings.setWorkSettings(it) }
-                data.mapSettings?.let { settings.setMapSettings(it) }
+                // Mit Abgleich bleibt „Dieses Gerät zeichnet die Strecke auf“ gerätebezogen.
+                data.mapSettings?.let {
+                    val keepTracking = settings.syncAccount.value != null
+                    settings.setMapSettings(if (keepTracking) it.copy(trackingEnabled = settings.map.value.trackingEnabled) else it)
+                }
                 data.autoBackup?.let { ab ->
                     // Der Speicherort gehört zum Gerät: ohne gewählten Ordner bleibt das Backup aus.
                     val v = ab.copy(enabled = ab.enabled && settings.backupFolder.value != null)

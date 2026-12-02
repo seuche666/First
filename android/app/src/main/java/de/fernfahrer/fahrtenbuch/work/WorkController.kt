@@ -93,6 +93,16 @@ class WorkController(
         if (now().toLocalDate() in created) detectCountryLater(now().toLocalDate())
     }
 
+    /**
+     * Daten kamen vom anderen Gerät (Abgleich), z. B. „Arbeit beginnen“ auf dem Handy: Aufzeichnung
+     * (nur auf dem Aufzeichnungsgerät) und Erinnerung an die laufende Arbeitszeit anpassen.
+     */
+    suspend fun onRemoteChange() {
+        val shift = repo.getRunningShift()
+        tracking.sync(workRunning = shift != null)
+        if (shift != null) reminders.ensureScheduled(shift) else reminders.cancel()
+    }
+
     /** Einstellungen der Erinnerung geändert: Wecker neu planen oder entfernen. */
     suspend fun onReminderSettingsChanged() {
         val shift = repo.getRunningShift()

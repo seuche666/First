@@ -36,6 +36,8 @@ import de.fernfahrer.fahrtenbuch.ui.map.rememberTrackingPermissions
 @Composable
 internal fun MapSettingsCard(
     map: MapSettings,
+    /** Abgleich eingerichtet: Schalter heißt „Dieses Gerät zeichnet die Strecke auf“ (immer nur eins). */
+    synced: Boolean = false,
     onChange: (MapSettings) -> Unit,
     onPermissionsChanged: () -> Unit,
     onDeleteTracks: () -> Unit,
@@ -43,9 +45,15 @@ internal fun MapSettingsCard(
     val permissions = rememberTrackingPermissions(onChanged = onPermissionsChanged)
     SectionCard(title = "Karte", icon = Icons.Rounded.Map) {
         SettingSwitch(
-            title = "Strecke während der Arbeitszeit aufzeichnen",
-            text = "Startet automatisch bei „Arbeit beginnen“ und stoppt bei „Arbeit beenden“. Funktioniert " +
-                "offline (nur GPS des Handys). Die Punkte bleiben auf dem Handy und sind in der Datensicherung enthalten.",
+            title = if (synced) "Dieses Gerät zeichnet die Strecke auf" else "Strecke während der Arbeitszeit aufzeichnen",
+            text = if (synced) {
+                "Immer nur ein Gerät (z. B. das Tablet im LKW). Wird es auf dem anderen Gerät eingeschaltet, geht " +
+                    "es hier aus. Startet bei „Arbeit beginnen“ – auch wenn auf dem anderen Gerät getippt wurde. " +
+                    "Die Strecke erscheint auf beiden Geräten."
+            } else {
+                "Startet automatisch bei „Arbeit beginnen“ und stoppt bei „Arbeit beenden“. Funktioniert " +
+                    "offline (nur GPS des Handys). Die Punkte bleiben auf dem Handy und sind in der Datensicherung enthalten."
+            },
             checked = map.trackingEnabled,
             onChange = { onChange(map.copy(trackingEnabled = it)) },
         )

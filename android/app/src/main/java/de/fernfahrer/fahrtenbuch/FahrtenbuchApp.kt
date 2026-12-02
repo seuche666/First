@@ -44,6 +44,10 @@ class FahrtenbuchApp : Application() {
     lateinit var expenses: ExpenseRepository
         private set
 
+    /** Abgleich mit der eigenen NAS (ohne Anmeldung: nur lokal wie bisher). */
+    lateinit var sync: de.fernfahrer.fahrtenbuch.sync.SyncManager
+        private set
+
     /** „Arbeit beenden“ aus der Benachrichtigung: Zeitpunkt des Tippens, bis die App ihn abholt. */
     val endWorkRequests = MutableStateFlow<LocalDateTime?>(null)
 
@@ -83,7 +87,9 @@ class FahrtenbuchApp : Application() {
             repository, settings, reminders, location,
             tracking = tracking, stopLocator = DeviceStopLocator(location, tracks),
         )
+        sync = de.fernfahrer.fahrtenbuch.sync.SyncManager(this, db, settings, work, backupData = { fullBackupData() })
         ReminderScheduler.createChannel(this)
+        de.fernfahrer.fahrtenbuch.sync.SyncService.createChannel(this)
         TrackingService.createChannel(this)
         AutoBackup.createChannel(this)
         ReportReminder.createChannel(this)
@@ -91,6 +97,7 @@ class FahrtenbuchApp : Application() {
 
         AutoBackup.schedule(this, settings.autoBackup.value, settings.backupFolder.value != null)
         ReportReminder.schedule(this, settings.reportReminder.value)
+        sync.start()
     }
 
     /** Hintergrundaufgaben der App (laufen unabhängig von Bildschirmen). */

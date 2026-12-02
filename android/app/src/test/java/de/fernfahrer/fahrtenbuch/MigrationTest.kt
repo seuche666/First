@@ -351,6 +351,106 @@ class MigrationTest {
         }
     }
 
+    /** Datenbank im Stand mit Reisekostenabrechnung (Datenbank-Version 8) mit Einträgen. */
+    private fun SQLiteDatabase.fillVersion8() {
+        fillVersion7()
+        execSQL("UPDATE days SET travelText = 'Abfahrt Fulda' WHERE id = 1")
+    }
+
+    @Test
+    fun updateVonVersion8Auf9BehaeltAlleEintraegeUndVergibtKennungen() {
+        createDatabase(dbName, 8) { fillVersion8() }
+        val room = openWithRoom(dbName)
+        try {
+            runBlocking {
+                val days = room.dao().getAllDays()
+                assertEquals(3, days.size)
+                assertEquals("Abfahrt Fulda", days.first { it.id == 1L }.travelText)
+                assertEquals("DE,NL,DE", days.first { it.id == 1L }.countries)
+                assertEquals(2, room.dao().getAllShifts().size)
+                assertEquals(50, room.trackDao().getAllChunks().single().pointCount)
+                assertEquals(3, room.stopDao().getAllStops().size)
+                assertEquals(1, room.stopDao().getAllMilestones().size)
+                assertEquals("Autohof", room.stopDao().getAllPlaces().single().name)
+                assertEquals(1, room.stopDao().getAllStays().size)
+                assertEquals(800L, room.expenseDao().getYear(2026)!!.overnightCents)
+                assertEquals(3200L, room.expenseDao().getRates(2026).single().fullDayCents)
+
+                // Jeder bestehende Eintrag mit fortlaufender Id hat eine eindeutige Kennung
+                val sync = room.syncDao()
+                val expected = mapOf(
+                    "tours" to room.dao().getAllTours().map { it.id },
+                    "work_shifts" to room.dao().getAllShifts().map { it.id },
+                    "track_chunks" to room.trackDao().getAllChunks().map { it.id },
+                    "overnight_places" to room.stopDao().getAllPlaces().map { it.id },
+                    "overnight_stays" to room.stopDao().getAllStays().map { it.id },
+                )
+                val allIds = mutableListOf<String>()
+                for ((tbl, ids) in expected) {
+                    assertTrue("$tbl hat Einträge", ids.isNotEmpty())
+                    val mapped = sync.idsOf(tbl)
+                    assertEquals(tbl, ids.toSet(), mapped.map { it.localId }.toSet())
+                    assertTrue(mapped.all { it.syncId.matches(Regex("[0-9a-f]{32}")) })
+                    allIds += mapped.map { it.syncId }
+                }
+                assertEquals("Kennungen sind eindeutig", allIds.size, allIds.toSet().size)
+                // Noch nichts vorgemerkt (der erste Abgleich merkt bei Bedarf alles vor)
+                assertEquals(0, sync.pendingCount())
+
+                // Trigger merken Änderungen vor – auch für neue Einträge
+                val repo = de.fernfahrer.fahrtenbuch.data.Repository(room, kotlinx.coroutines.flow.flowOf(CountingRules()))
+                repo.setTravelText(days.first().date, "Abfahrt Kassel")
+                val newShiftId = room.dao().insertShift(
+                    de.fernfahrer.fahrtenbuch.data.WorkShiftEntity(
+                        startDate = LocalDate.of(2026, 11, 20), startMinute = 360, endDate = LocalDate.of(2026, 11, 20), endMinute = 900,
+                    ),
+                )
+                val pending = sync.pending(100).map { it.tbl to it.key }
+                assertTrue((("days" to days.first().date.toString())) in pending)
+                val newKey = sync.syncIdOf("work_shifts", newShiftId)
+                assertNotNull(newKey)
+                assertTrue(("work_shifts" to newKey) in pending)
+            }
+            assertEquals(AppDatabase.VERSION, room.openHelper.readableDatabase.version)
+        } finally {
+            room.close()
+        }
+    }
+
+    /** Gegenprobe: Ohne die Migration 8 → 9 lässt Room die Datenbank nicht öffnen (und löscht nichts). */
+    @Test
+    fun ohneMigration8Auf9SchlaegtDasOeffnenFehl() {
+        createDatabase(dbName, 8) { fillVersion8() }
+        val room = openWithRoom(dbName, AppDatabase.MIGRATIONS.filter { it.endVersion <= 8 }.toTypedArray())
+        try {
+            val error = runCatching { runBlocking { room.dao().getAllDays() } }.exceptionOrNull()
+            assertTrue("Ohne Migration muss das Öffnen fehlschlagen", error is IllegalStateException)
+        } finally {
+            room.close()
+        }
+        SQLiteDatabase.openDatabase(context.getDatabasePath(dbName).path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            assertEquals(8, db.version)
+            db.rawQuery("SELECT COUNT(*) FROM days", null).use { c -> c.moveToFirst(); assertEquals(3, c.getInt(0)) }
+            db.rawQuery("SELECT COUNT(*) FROM track_chunks", null).use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
+        }
+    }
+
+    @Test
+    fun sicherungVorUpdateVonVersion8EnthaeltAlleDaten() {
+        createDatabase(AppDatabase.DB_NAME, 8) { fillVersion8() }
+        var publicBytes: ByteArray? = null
+        val result = PreMigrationBackup.runIfNeeded(context, AppDatabase.DB_NAME, AppDatabase.VERSION, "Max", null) { _, name, bytes ->
+            publicBytes = bytes
+            name
+        }
+        assertEquals(8, result!!.fromVersion)
+        val restored = Backup.fromJson(String(publicBytes!!))
+        assertEquals(3, restored.days.size)
+        assertEquals("Abfahrt Fulda", restored.days.first { it.id == 1L }.travelText)
+        assertEquals(1, restored.tracks!!.size)
+        assertEquals(800L, restored.expenseYears!!.single().year.overnightCents)
+    }
+
     @Test
     fun sicherungVorUpdateVonVersion7EnthaeltSpesentabelle() {
         createDatabase(AppDatabase.DB_NAME, 7) { fillVersion7() }

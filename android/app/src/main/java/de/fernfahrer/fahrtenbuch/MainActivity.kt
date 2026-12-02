@@ -22,6 +22,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // Abgleich beim Öffnen und live, solange die App sichtbar ist (falls eingerichtet)
+        (application as FahrtenbuchApp).sync.setAppVisible(true)
+    }
+
+    override fun onStop() {
+        (application as FahrtenbuchApp).sync.setAppVisible(false)
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIntent(intent)

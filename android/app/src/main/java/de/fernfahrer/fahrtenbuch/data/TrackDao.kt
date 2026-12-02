@@ -40,4 +40,10 @@ interface TrackDao {
 
     @Query("DELETE FROM track_chunks")
     suspend fun deleteAll()
+
+    @Query("DELETE FROM track_chunks WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("SELECT id FROM track_chunks")
+    suspend fun allIds(): List<Long>
 }

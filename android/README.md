@@ -4,8 +4,11 @@ Native Android-App (Kotlin, Jetpack Compose, Material 3), mit der du für die St
 zählst, **wie viele Tage du unterwegs warst**: volle und halbe Tage in Deutschland und je Land
 im Ausland, dazu die gefahrenen Kilometer. Die App zählt nur, sie berechnet keine Steuerbeträge.
 
-- **Offline**, keine Anmeldung, kein Server. Alle Daten liegen in einer Room-Datenbank auf dem Handy.
-  Internet wird nur für die Kartenbilder von OpenStreetMap genutzt (es werden keine eigenen Daten übertragen).
+- **Offline zuerst**, kein fremder Server. Alle Daten liegen in einer Room-Datenbank auf dem Gerät.
+  Internet wird für die Kartenbilder von OpenStreetMap genutzt (dabei werden keine eigenen Daten übertragen).
+- **Optional: Abgleich zweier Geräte** (z. B. Tablet im LKW + Handy) über die **eigene NAS** mit einer
+  eigenen PocketBase, nur über Tailscale (Einstellungen → „Abgleich“). Server-Vorlage und Migration liegen
+  in `server/`, Ablauf und Entscheidungen in `docs/SYNC_PLAN.md`. Ohne Anmeldung arbeitet die App nur lokal.
 - Komplett auf Deutsch, helles und dunkles Design, dynamische Farben (Material You ab Android 12).
 - Mindestversion: Android 8.0.
 

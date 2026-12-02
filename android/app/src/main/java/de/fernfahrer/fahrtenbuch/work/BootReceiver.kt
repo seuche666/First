@@ -23,6 +23,8 @@ class BootReceiver : BroadcastReceiver() {
                 shift?.let { app.reminders.ensureScheduled(it) }
                 // Aufzeichnung fortsetzen (Android erlaubt das nur mit „Standort immer erlauben“)
                 if (shift != null) app.tracking.sync(workRunning = true)
+                // Aufzeichnungsgerät: Live-Verbindung zur NAS wieder aufnehmen
+                de.fernfahrer.fahrtenbuch.sync.SyncService.update(app, app.settings)
             } finally {
                 pending.finish()
             }

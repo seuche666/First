@@ -37,3 +37,10 @@ Das Fahrtenbuch läuft auf **Tablet und Handy** mit denselben Daten. Das Tablet 
 - Die andere PocketBase (`/docker/pocketbase`, Port 8090) wird **nicht** angefasst.
 - Tailscale auf dem Tablet installieren und anmelden.
 - Hyper Backup: `/docker/fahrtenbuch` mit sichern.
+
+## Nachträglich geklärt (02.12.2026)
+- **Zwei offene Schichten** (beide Geräte offline „Arbeit beginnen“): der **frühere Beginn zählt**, die andere Schicht wird verworfen; fehlende Start-km werden von der verworfenen übernommen.
+- **Anmeldung:** Passwort **verschlüsselt im Android-Schlüsselspeicher** des Geräts; läuft die Anmeldung ab, meldet sich die App selbst wieder an.
+- **Erinnerungen** („Arbeit läuft seit 15 Std.“, Abrechnung am 1.): Schalter **je Gerät**, auf dem Aufzeichnungsgerät (Tablet) beim Einrichten aus; die Stundenzahl wird abgeglichen.
+- **Lieferung:** ein PR, eine neue Version.
+- Von Claude festgelegt: Tage werden über ihr **Datum** erkannt (nie zwei Tage für ein Datum); erreichte **Meilensteine werden abgeglichen** (gefeiert nur dort, wo zuerst bemerkt); erlaubt sind `100.64.0.0/10`, `*.ts.net` und kurze MagicDNS-Namen, die auf `100.64.0.0/10` zeigen (HTTP oder HTTPS); der bisherige Schalter „Aufzeichnung“ wird zu „Dieses Gerät zeichnet die Strecke auf“ (gerätebezogen).

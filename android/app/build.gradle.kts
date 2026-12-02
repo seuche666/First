@@ -89,6 +89,8 @@ dependencies {
 
     implementation(libs.osmdroid)
     implementation(libs.androidx.work.runtime)
+    // Abgleich mit der eigenen NAS (PocketBase über Tailscale)
+    implementation(libs.okhttp)
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
@@ -98,4 +100,5 @@ dependencies {
     testImplementation(libs.org.json)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    testImplementation(libs.okhttp.mockwebserver)
 }

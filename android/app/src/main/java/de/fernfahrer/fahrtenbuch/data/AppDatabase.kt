@@ -20,6 +20,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DayEntity::class, TourEntity::class, WorkShiftEntity::class, TrackChunkEntity::class,
         StopLocationEntity::class, MilestoneEntity::class, OvernightPlaceEntity::class, OvernightStayEntity::class,
         ExpenseYearEntity::class, ExpenseRateEntity::class,
+        SyncIdEntity::class, SyncOutboxEntity::class, SyncKnownEntity::class, SyncApplyingEntity::class,
     ],
     version = AppDatabase.VERSION,
     exportSchema = true,
@@ -30,15 +31,24 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun trackDao(): TrackDao
     abstract fun stopDao(): StopDao
     abstract fun expenseDao(): ExpenseDao
+    abstract fun syncDao(): SyncDao
 
     companion object {
-        const val VERSION = 8
+        const val VERSION = 9
         const val DB_NAME = "fahrtenbuch.db"
 
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, DB_NAME)
                 .addMigrations(*MIGRATIONS)
+                .addCallback(SYNC_CALLBACK)
                 .build()
+
+        /** Trigger des Abgleichs bei Neuanlage und bei jedem Öffnen sicherstellen (siehe [SyncSchema]). */
+        val SYNC_CALLBACK = object : RoomDatabase.Callback() {
+            override fun onOpen(db: SupportSQLiteDatabase) {
+                SyncSchema.createTriggers(db)
+            }
+        }
 
         /** Version 1 → 2: Arbeitsbeginn und Arbeitsende pro Tag (bestehende Tage: leer). */
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -184,8 +194,37 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Version 8 → 9: Abgleich mit der eigenen NAS. Neue Tabellen `sync_ids` (eindeutige Kennung je
+         * Tour, Schicht, Streckenstück, Übernachtungsplatz und Übernachtung – bestehende Einträge
+         * erhalten sie sofort), `sync_outbox` (noch hochzuladende Änderungen), `sync_known` und
+         * `sync_applying`, dazu Trigger, die jede Änderung vormerken. Bestehende Tabellen und Spalten
+         * bleiben unverändert.
+         */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `sync_ids` (`tbl` TEXT NOT NULL, `localId` INTEGER NOT NULL, " +
+                        "`syncId` TEXT NOT NULL, PRIMARY KEY(`tbl`, `localId`))",
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_sync_ids_tbl_syncId` ON `sync_ids` (`tbl`, `syncId`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `sync_outbox` (`tbl` TEXT NOT NULL, `key` TEXT NOT NULL, " +
+                        "`seq` INTEGER NOT NULL, PRIMARY KEY(`tbl`, `key`))",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `sync_known` (`tbl` TEXT NOT NULL, `key` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`tbl`, `key`))",
+                )
+                db.execSQL("CREATE TABLE IF NOT EXISTS `sync_applying` (`id` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                SyncSchema.assignMissingIds(db)
+                SyncSchema.createTriggers(db)
+            }
+        }
+
         val MIGRATIONS = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
+            MIGRATION_8_9,
         )
     }
 }

@@ -6,16 +6,31 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** Anmeldung an der eigenen NAS (gerätebezogen; das Passwort liegt verschlüsselt im [de.fernfahrer.fahrtenbuch.sync.SecretStore]). */
+data class SyncAccount(val serverUrl: String, val email: String, val userId: String, val token: String)
+
 /** Einfache Einstellungen, gespeichert in SharedPreferences. */
-class Settings(context: Context) {
-    private val prefs = context.getSharedPreferences("einstellungen", Context.MODE_PRIVATE)
+class Settings(context: Context, prefsName: String = "einstellungen") {
+    private val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
 
     private val _driverName = MutableStateFlow(prefs.getString(KEY_DRIVER, "").orEmpty())
     val driverName: StateFlow<String> = _driverName.asStateFlow()
 
     fun setDriverName(name: String) {
+        val changed = name != _driverName.value
         _driverName.value = name
         prefs.edit().putString(KEY_DRIVER, name).apply()
+        if (changed) sharedChanged(SHARED_NAME)
+    }
+
+    /**
+     * Wird aufgerufen, wenn sich eine gemeinsame (mit dem anderen Gerät abgeglichene) Einstellung
+     * ändert – Schlüssel siehe [SHARED_KEYS]. Gesetzt vom Abgleich.
+     */
+    @Volatile var onSharedChange: ((String) -> Unit)? = null
+
+    private fun sharedChanged(key: String) {
+        onSharedChange?.invoke(key)
     }
 
     /**
@@ -53,12 +68,15 @@ class Settings(context: Context) {
 
     fun setWorkSettings(value: WorkSettings) {
         val v = value.copy(reminderHours = value.reminderHours.coerceIn(MIN_HOURS, MAX_HOURS))
+        val old = _work.value
         _work.value = v
         prefs.edit()
             .putBoolean(KEY_REMINDER, v.reminderEnabled)
             .putInt(KEY_REMINDER_HOURS, v.reminderHours)
             .putBoolean(KEY_GPS, v.gpsEnabled)
             .apply()
+        if (old.reminderHours != v.reminderHours) sharedChanged(SHARED_REMINDER_HOURS)
+        if (old.gpsEnabled != v.gpsEnabled) sharedChanged(SHARED_GPS)
     }
 
     private val _map = MutableStateFlow(
@@ -78,9 +96,132 @@ class Settings(context: Context) {
             corridorMeters = MapSettings.validCorridor(value.corridorMeters),
             fuelPer100Km = MapSettings.validFuel(value.fuelPer100Km),
         )
+        val old = _map.value
+        storeMap(v)
+        if (old.corridorMeters != v.corridorMeters) sharedChanged(SHARED_CORRIDOR)
+        if (old.showOvernights != v.showOvernights) sharedChanged(SHARED_SHOW_OVERNIGHTS)
+        if (old.fuelPer100Km != v.fuelPer100Km) sharedChanged(SHARED_FUEL)
+        // Immer höchstens ein Aufzeichnungsgerät: eingeschaltet → dieses Gerät ist es.
+        if (old.trackingEnabled != v.trackingEnabled) {
+            if (v.trackingEnabled) {
+                setRecordingDevice(deviceId)
+            } else if (recordingDevice == deviceId) {
+                setRecordingDevice("")
+            }
+        }
+    }
+
+    private fun storeMap(v: MapSettings) {
         _map.value = v
         prefs.edit().putBoolean(KEY_TRACKING, v.trackingEnabled).putInt(KEY_CORRIDOR, v.corridorMeters)
             .putBoolean(KEY_SHOW_OVERNIGHTS, v.showOvernights).putFloat(KEY_FUEL, v.fuelPer100Km.toFloat()).apply()
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Abgleich mit der NAS (gerätebezogen)
+    // ---------------------------------------------------------------------------------------------
+
+    /** Zufällige Kennung dieses Geräts (bleibt bis zur Deinstallation). */
+    val deviceId: String = prefs.getString(KEY_DEVICE_ID, null) ?: java.util.UUID.randomUUID().toString()
+        .replace("-", "").also { prefs.edit().putString(KEY_DEVICE_ID, it).apply() }
+
+    /** Gerät, das die Strecke aufzeichnet (gemeinsam); leer = keins festgelegt. */
+    val recordingDevice: String get() = prefs.getString(KEY_RECORDING_DEVICE, "").orEmpty()
+
+    /** Erster Abgleich: Zeichnet dieses Gerät auf, wird es das Aufzeichnungsgerät für beide. */
+    fun claimRecordingIfEnabled() {
+        setRecordingDevice(if (_map.value.trackingEnabled) deviceId else "")
+    }
+
+    private fun setRecordingDevice(id: String) {
+        prefs.edit().putString(KEY_RECORDING_DEVICE, id).apply()
+        sharedChanged(SHARED_RECORDING_DEVICE)
+    }
+
+    /**
+     * Ein anderes Gerät ist Aufzeichnungsgerät geworden (vom Abgleich): hier ausschalten. Gibt true
+     * zurück, wenn die Aufzeichnung hier ausgeschaltet wurde.
+     */
+    fun applyRecordingDevice(id: String): Boolean {
+        prefs.edit().putString(KEY_RECORDING_DEVICE, id).apply()
+        if (id.isNotEmpty() && id != deviceId && _map.value.trackingEnabled) {
+            storeMap(_map.value.copy(trackingEnabled = false))
+            return true
+        }
+        return false
+    }
+
+    /** Gemeinsame Einstellung vom Abgleich setzen (ohne sie erneut vorzumerken). */
+    fun applyShared(key: String, value: Any?) {
+        when (key) {
+            SHARED_NAME -> (value as? String)?.let {
+                _driverName.value = it
+                prefs.edit().putString(KEY_DRIVER, it).apply()
+            }
+            SHARED_REMINDER_HOURS -> (value as? Number)?.toInt()?.coerceIn(MIN_HOURS, MAX_HOURS)?.let {
+                _work.value = _work.value.copy(reminderHours = it)
+                prefs.edit().putInt(KEY_REMINDER_HOURS, it).apply()
+            }
+            SHARED_GPS -> (value as? Boolean)?.let {
+                _work.value = _work.value.copy(gpsEnabled = it)
+                prefs.edit().putBoolean(KEY_GPS, it).apply()
+            }
+            SHARED_CORRIDOR -> (value as? Number)?.let { storeMap(_map.value.copy(corridorMeters = MapSettings.validCorridor(it.toInt()))) }
+            SHARED_SHOW_OVERNIGHTS -> (value as? Boolean)?.let { storeMap(_map.value.copy(showOvernights = it)) }
+            SHARED_FUEL -> (value as? Number)?.let { storeMap(_map.value.copy(fuelPer100Km = MapSettings.validFuel(it.toDouble()))) }
+            SHARED_RECORDING_DEVICE -> (value as? String)?.let { applyRecordingDevice(it) }
+        }
+    }
+
+    /** Aktueller Wert einer gemeinsamen Einstellung (für den Abgleich). */
+    fun sharedValue(key: String): Any? = when (key) {
+        SHARED_NAME -> _driverName.value
+        SHARED_REMINDER_HOURS -> _work.value.reminderHours
+        SHARED_GPS -> _work.value.gpsEnabled
+        SHARED_CORRIDOR -> _map.value.corridorMeters
+        SHARED_SHOW_OVERNIGHTS -> _map.value.showOvernights
+        SHARED_FUEL -> _map.value.fuelPer100Km
+        SHARED_RECORDING_DEVICE -> recordingDevice
+        else -> null
+    }
+
+    private val _sync = MutableStateFlow(readSyncAccount())
+
+    /** Anmeldung an der NAS; null = Abgleich nicht eingerichtet (App arbeitet nur lokal). */
+    val syncAccount: StateFlow<SyncAccount?> = _sync.asStateFlow()
+
+    private fun readSyncAccount(): SyncAccount? {
+        val url = prefs.getString(KEY_SYNC_URL, null) ?: return null
+        val user = prefs.getString(KEY_SYNC_USER, null) ?: return null
+        return SyncAccount(url, prefs.getString(KEY_SYNC_EMAIL, "").orEmpty(), user, prefs.getString(KEY_SYNC_TOKEN, "").orEmpty())
+    }
+
+    fun setSyncAccount(account: SyncAccount?) {
+        _sync.value = account
+        prefs.edit().apply {
+            if (account == null) {
+                remove(KEY_SYNC_URL); remove(KEY_SYNC_EMAIL); remove(KEY_SYNC_USER); remove(KEY_SYNC_TOKEN)
+            } else {
+                putString(KEY_SYNC_URL, account.serverUrl).putString(KEY_SYNC_EMAIL, account.email)
+                    .putString(KEY_SYNC_USER, account.userId).putString(KEY_SYNC_TOKEN, account.token)
+            }
+        }.apply()
+    }
+
+    /** Zeitpunkt (epoch ms) des letzten erfolgreichen Abgleichs; 0 = noch keiner. */
+    var syncLastOk: Long
+        get() = prefs.getLong(KEY_SYNC_LAST_OK, 0L)
+        set(value) = prefs.edit().putLong(KEY_SYNC_LAST_OK, value).apply()
+
+    /** Zuletzt eingegebene Server-Adresse (bleibt nach dem Abmelden zum bequemen Wiederanmelden). */
+    var lastSyncServer: String
+        get() = prefs.getString(KEY_SYNC_LAST_URL, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_SYNC_LAST_URL, value).apply()
+
+    /** Lesepositionen des Abgleichs je Tabelle. */
+    fun syncCursor(collection: String): String? = prefs.getString(KEY_SYNC_CURSOR + collection, null)
+    fun setSyncCursor(collection: String, value: String?) {
+        prefs.edit().apply { if (value == null) remove(KEY_SYNC_CURSOR + collection) else putString(KEY_SYNC_CURSOR + collection, value) }.apply()
     }
 
     private val _autoBackup = MutableStateFlow(
@@ -168,6 +309,27 @@ class Settings(context: Context) {
         set(value) = prefs.edit().putString(KEY_BACKUP_NOTICE, value).apply()
 
     companion object {
+        /** Gemeinsame Einstellungen (werden mit dem anderen Gerät abgeglichen). */
+        const val SHARED_NAME = "name"
+        const val SHARED_REMINDER_HOURS = "reminderHours"
+        const val SHARED_GPS = "gpsCountry"
+        const val SHARED_CORRIDOR = "corridorMeters"
+        const val SHARED_SHOW_OVERNIGHTS = "showOvernights"
+        const val SHARED_FUEL = "fuelPer100Km"
+        const val SHARED_RECORDING_DEVICE = "recordingDevice"
+        val SHARED_KEYS = listOf(
+            SHARED_NAME, SHARED_REMINDER_HOURS, SHARED_GPS, SHARED_CORRIDOR, SHARED_SHOW_OVERNIGHTS, SHARED_FUEL,
+            SHARED_RECORDING_DEVICE,
+        )
+        private const val KEY_DEVICE_ID = "geraet_kennung"
+        private const val KEY_RECORDING_DEVICE = "aufzeichnungsgeraet"
+        private const val KEY_SYNC_URL = "abgleich_server"
+        private const val KEY_SYNC_LAST_URL = "abgleich_server_zuletzt"
+        private const val KEY_SYNC_EMAIL = "abgleich_email"
+        private const val KEY_SYNC_USER = "abgleich_konto"
+        private const val KEY_SYNC_TOKEN = "abgleich_token"
+        private const val KEY_SYNC_CURSOR = "abgleich_position_"
+        private const val KEY_SYNC_LAST_OK = "abgleich_zuletzt"
         const val MIN_HOURS = 1
         const val MAX_HOURS = 24
         private const val KEY_DRIVER = "fahrer_name"

@@ -7,10 +7,13 @@ Das Fahrtenbuch läuft auf **Tablet und Handy** mit denselben Daten. Das Tablet 
 
 ## Entscheidungen
 - **Auf beiden Geräten geht alles:** Arbeit beginnen/beenden, km, Touren, Tage bearbeiten, Übernachtungsplätze, Spesentabelle, Reisekostenabrechnung, Auswertung, Karte.
-- **Abgleich über die eigene NAS** (Synology, PocketBase im Docker – dieselbe PocketBase, die der Nutzer schon für eine andere App betreibt), erreichbar **nur über Tailscale** (`http://100.x.x.x:8090` bzw. `*.ts.net`). Kein Google, keine fremde Cloud.
-  - Die Server-Adresse und das Login (E-Mail + Passwort eines bestehenden PocketBase-Kontos) gibt der Nutzer **in der App** in den Einstellungen ein („Abgleich“). **Keine Adressen, Passwörter oder Tokens im Code.** Das Repository ist **öffentlich**.
+- **Abgleich über die eigene NAS** (Synology, Container Manager) mit einer **eigenen PocketBase nur fürs Fahrtenbuch** – getrennt von der PocketBase der anderen App des Nutzers (entschieden 02.12.):
+  - Ordner auf der NAS **`/docker/fahrtenbuch/`** (`pb_data`, `pb_migrations`), eigener Container `fahrtenbuch`, Port **8091** auf der NAS (`ports: "8091:8090"`; die andere App nutzt 8090). Die Vorlage `server/docker-compose.yml` liegt im Repo (Image wie bei der anderen App: `ghcr.io/muchobien/pocketbase:latest`, `--migrationsDir=/pb_migrations`, `restart: unless-stopped`).
+  - Erreichbar **nur über Tailscale** (`http://100.x.x.x:8091` bzw. `*.ts.net:8091`). Kein Google, keine fremde Cloud.
+  - In dieser PocketBase gibt es nur **ein Konto** (das des Nutzers). Der Nutzer legt beim ersten Start im Dashboard (`/_/`) den Admin an und danach in `users` sein Konto.
+  - Server-Adresse und Login (E-Mail + Passwort) gibt der Nutzer **in der App** ein („Abgleich“, Standard-Port 8091). **Keine Adressen, Passwörter oder Tokens im Code.** Das Repository ist **öffentlich**.
   - Klartext-HTTP nur zu Tailscale-Adressen (100.64.0.0/10, `*.ts.net`) – ein Schutz im HTTP-Client verhindert alle anderen Ziele. Die OSM-Kartenkacheln (osmdroid) bleiben wie bisher.
-  - Eigene Tabellen mit Präfix `fb_` (Migration im Repo unter `server/pb_migrations/`, JS-Format für PocketBase ≥ 0.23 mit Rückgängig-Teil). Jede Zeile hat `owner` (Relation → users); API-Regeln: nur der Besitzer darf lesen/ändern/löschen (`owner = @request.auth.id`, anlegen nur mit `owner = @request.auth.id`). Andere Nutzer derselben PocketBase sehen nichts.
+  - Tabellen per Migration im Repo unter `server/pb_migrations/` (JS-Format für PocketBase ≥ 0.23 mit Rückgängig-Teil). Jede Zeile hat trotzdem `owner` (Relation → users); API-Regeln: nur der Besitzer (`owner = @request.auth.id`).
 - **Offline zuerst:** Jedes Gerät behält seine Room-Datenbank und arbeitet ohne Verbindung normal weiter. Änderungen werden gemerkt und **sobald Verbindung da ist** hochgeladen; danach wird geholt, was das andere Gerät geändert hat. Abgleich beim Öffnen, nach jeder Änderung (sobald online), bei Netz-Rückkehr und live, solange eine Verbindung besteht.
 - **Gleichzeitig offline dasselbe geändert:** **letzte Änderung gewinnt** (je Eintrag, Server-Zeit). Gelöschtes wird als gelöscht gemerkt („Grabstein“), damit es nicht vom anderen Gerät zurückkommt.
 - **Nichts doppelt zählen:** Tage, Schichten, Touren, Übernachtungen dürfen durch den Abgleich nie doppelt entstehen (z. B. zwei „heute“-Tage, zwei offene Schichten). Eindeutige Kennungen je Eintrag (z. B. UUID) statt der bisherigen fortlaufenden Room-Ids für den Abgleich.
@@ -28,5 +31,9 @@ Das Fahrtenbuch läuft auf **Tablet und Handy** mit denselben Daten. Das Tablet 
 - **Anzeige:** In den Einstellungen Abschnitt „Abgleich“: Status („Abgeglichen vor 2 Min.“, „Offline – 3 Änderungen warten“, „NAS nicht erreichbar – ist Tailscale an?“), Knopf „Jetzt abgleichen“, Abmelden. Fehlermeldungen auf Deutsch und verständlich. Ohne eingerichteten Abgleich läuft die App **genau wie bisher** (nur lokal).
 
 ## Für den Nutzer (NAS)
-- Migrationsdatei aus `server/pb_migrations/` nach `/docker/pocketbase/pb_migrations/` kopieren, Container `pocketbase` neu starten, Protokoll prüfen.
+- In der File Station `/docker/fahrtenbuch/` mit `pb_data` und `pb_migrations` anlegen, Migrationsdatei aus `server/pb_migrations/` nach `/docker/fahrtenbuch/pb_migrations/`.
+- Container Manager → neues Projekt „fahrtenbuch“, Pfad `/docker/fahrtenbuch`, Inhalt von `server/docker-compose.yml` → erstellen/starten, Protokoll prüfen.
+- Dashboard `http://<Tailscale-IP der NAS>:8091/_/` öffnen: Admin anlegen, dann in `users` das eigene Konto.
+- Die andere PocketBase (`/docker/pocketbase`, Port 8090) wird **nicht** angefasst.
 - Tailscale auf dem Tablet installieren und anmelden.
+- Hyper Backup: `/docker/fahrtenbuch` mit sichern.

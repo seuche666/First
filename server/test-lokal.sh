@@ -3,6 +3,7 @@
 #   1. Migration hin, zurück, wieder hin
 #   2. Regeln: ein fremdes Konto sieht nichts und kann nichts überschreiben
 #   3. kompletter Abgleich mit zwei simulierten Geräten (RealPocketBaseTest)
+#   4. jeder hochgeladene Eintrag hat owner = Konto, Dashboard zeigt die E-Mail
 # Voraussetzung: Go. Aufruf aus dem Repository-Wurzelordner: server/test-lokal.sh
 # Es werden nur zufällige Test-Konten auf 127.0.0.1 angelegt – keine echten Zugangsdaten.
 set -euo pipefail
@@ -62,4 +63,22 @@ FB_PB_URL="$U" FB_PB_USER_A=a@example.com FB_PB_PASS_A="$PW_A" FB_PB_USER_B=b@ex
   ./gradlew testDebugUnitTest --tests '*RealPocketBaseTest' -q
 grep -h "<testsuite" app/build/test-results/testDebugUnitTest/TEST-*RealPocketBaseTest.xml | grep -q 'skipped="0" failures="0" errors="0"' \
   || { echo "FEHLER: RealPocketBaseTest"; exit 1; }
+echo "== Owner: jeder Eintrag gehört einem Konto, das Konto des Fahrers liest seine Einträge"
+BID=$(login b@example.com "$PW_B" | python3 -c 'import sys,json;print(json.load(sys.stdin)["record"]["id"])')
+for c in fb_settings fb_milestones fb_expense_years fb_expense_rates fb_tours fb_days fb_shifts fb_places fb_stays fb_tracks; do
+  $C "$U/api/collections/$c/records?perPage=500" -H "Authorization: $ADM" | AID="$AID" BID="$BID" C="$c" python3 -c '
+import sys, json, os
+items = json.load(sys.stdin)["items"]
+bad = [i["id"] for i in items if i.get("owner") not in (os.environ["AID"], os.environ["BID"])]
+if bad: sys.exit("FEHLER: " + os.environ["C"] + " ohne gültigen owner: " + ",".join(bad))
+print(os.environ["C"], len(items), "Einträge, owner gesetzt")'
+done
+# Dashboard-Anzeige: owner zeigt die E-Mail (Feld email ist „presentable“)
+$C "$U/api/collections/users" -H "Authorization: $ADM" | python3 -c '
+import sys, json
+f = [x for x in json.load(sys.stdin)["fields"] if x["name"] == "email"][0]
+sys.exit(0 if f.get("presentable") else "FEHLER: email nicht presentable")'
+DAYS_A=$($C "$U/api/collections/fb_days/records" -H "Authorization: $AT" | python3 -c 'import sys,json;print(len(json.load(sys.stdin)["items"]))')
+[ "$DAYS_A" -gt 0 ] || { echo "FEHLER: Konto A sieht seine Tage nicht"; exit 1; }
+echo "Konto A liest $DAYS_A Tage über die Regel owner = @request.auth.id"
 echo "Alles in Ordnung."

@@ -13,7 +13,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -45,20 +44,18 @@ class PocketBaseClient(
     /** Läuft unter der Adresse eine PocketBase mit den Fahrtenbuch-Tabellen? */
     suspend fun check() {
         val health = call(get(url("api", "health")), null)
-        health.use { if (!it.isSuccessful) throw SyncException.NotPocketBase() }
+        if (!health.isSuccessful) throw SyncException.NotPocketBase()
         val probe = call(get(url("api", "collections", SyncCollections.DAYS, "records").newBuilder()
             .addQueryParameter("perPage", "1").addQueryParameter("skipTotal", "1").build()), null)
-        probe.use { r ->
-            when {
-                r.code == 404 -> throw SyncException.MissingTables()
-                !r.isSuccessful -> throw SyncException.Server(r.code)
-            }
+        when {
+            probe.code == 404 -> throw SyncException.MissingTables()
+            !probe.isSuccessful -> throw SyncException.Server(probe.code)
         }
     }
 
     suspend fun login(email: String, password: String): Login {
         val body = JSONObject().put("identity", email).put("password", password)
-        return call(post(url("api", "collections", "users", "auth-with-password"), body), null).use { r ->
+        return call(post(url("api", "collections", "users", "auth-with-password"), body), null).let { r ->
             when {
                 r.code == 400 || r.code == 401 || r.code == 403 -> throw SyncException.LoginFailed()
                 r.code == 404 -> throw SyncException.NotPocketBase()
@@ -70,7 +67,7 @@ class PocketBaseClient(
 
     /** Anmeldung verlängern; null, wenn sie abgelaufen ist. */
     suspend fun refresh(token: String): Login? =
-        call(post(url("api", "collections", "users", "auth-refresh"), JSONObject()), token).use { r ->
+        call(post(url("api", "collections", "users", "auth-refresh"), JSONObject()), token).let { r ->
             when {
                 r.code == 401 || r.code == 403 || r.code == 404 -> null
                 !r.isSuccessful -> throw SyncException.Server(r.code)
@@ -78,8 +75,8 @@ class PocketBaseClient(
             }
         }
 
-    private fun parseLogin(r: Response): Login {
-        val json = JSONObject(r.body?.string().orEmpty())
+    private fun parseLogin(r: HttpResult): Login {
+        val json = JSONObject(r.body)
         return Login(json.getString("token"), json.getJSONObject("record").getString("id"))
     }
 
@@ -96,9 +93,9 @@ class PocketBaseClient(
                 if (after.id.isEmpty()) "updated >= $u" else "(updated > $u || (updated = $u && id > ${quote(after.id)}))",
             )
         }
-        return call(get(builder.build()), token).use { r ->
+        return call(get(builder.build()), token).let { r ->
             ensureOk(r)
-            val items = JSONObject(r.body?.string().orEmpty()).getJSONArray("items")
+            val items = JSONObject(r.body).getJSONArray("items")
             (0 until items.length()).map { i ->
                 val o = items.getJSONObject(i)
                 SyncRecord(
@@ -136,9 +133,9 @@ class PocketBaseClient(
                     ),
             )
         }
-        call(post(url("api", "batch"), JSONObject().put("requests", requests)), token).use { r ->
+        call(post(url("api", "batch"), JSONObject().put("requests", requests)), token).let { r ->
             if (r.code == 400) {
-                val text = r.body?.string().orEmpty()
+                val text = r.body
                 if (text.contains("\"status\":404")) throw SyncException.MissingTables()
                 throw SyncException.Rejected(text.take(300))
             }
@@ -158,7 +155,7 @@ class PocketBaseClient(
     suspend fun subscribe(clientId: String, token: String) {
         val subs = JSONArray().apply { SyncCollections.ORDER.forEach { put("$it/*") } }
         call(post(url("api", "realtime"), JSONObject().put("clientId", clientId).put("subscriptions", subs)), token)
-            .use { ensureOk(it) }
+            .let { ensureOk(it) }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -171,10 +168,19 @@ class PocketBaseClient(
     private fun post(url: HttpUrl, body: JSONObject) =
         Request.Builder().url(url).post(body.toString().toRequestBody(JSON))
 
-    private suspend fun call(builder: Request.Builder, token: String?): Response = withContext(Dispatchers.IO) {
+    /** Antwort des Servers – Code und vollständig gelesener Text. */
+    class HttpResult(val code: Int, val body: String) {
+        val isSuccessful: Boolean get() = code in 200..299
+    }
+
+    /**
+     * Führt die Anfrage aus und liest die Antwort **vollständig im IO-Thread** (auch Body und Schließen):
+     * Netzwerkzugriff im Hauptthread würde Android mit NetworkOnMainThreadException abbrechen.
+     */
+    private suspend fun call(builder: Request.Builder, token: String?): HttpResult = withContext(Dispatchers.IO) {
         if (token != null) builder.header("Authorization", token)
         try {
-            http.newCall(builder.build()).execute()
+            http.newCall(builder.build()).execute().use { r -> HttpResult(r.code, r.body?.string().orEmpty()) }
         } catch (e: TailscaleGuard.Blocked) {
             throw SyncException.NotTailscale(e.host)
         } catch (e: IOException) {
@@ -182,7 +188,7 @@ class PocketBaseClient(
         }
     }
 
-    private fun ensureOk(r: Response) {
+    private fun ensureOk(r: HttpResult) {
         when {
             r.isSuccessful -> Unit
             r.code == 401 || r.code == 403 -> throw Unauthorized()

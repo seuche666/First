@@ -13,7 +13,7 @@ meist vom Tablet/Handy aus. Antworten auf Deutsch, in einfachen Worten.
 |---|---|
 | `android/` | **Haupt-Projekt:** native Android-App „Fahrtenbuch“ (Kotlin, Jetpack Compose, Material 3, Room). Details: `android/README.md` |
 | Wurzel (`index.html`, `app.js`, `sw.js`, …) | Ältere Web-App (PWA), wird per `.github/workflows/pages.yml` auf GitHub Pages veröffentlicht. Nicht mehr aktiv weiterentwickelt. |
-| `server/` | Eigene PocketBase für den Abgleich auf der NAS: `docker-compose.yml` (Container `fahrtenbuch`, Port 8091), Migration `pb_migrations/1764680000_fahrtenbuch.js` (Tabellen `fb_*`, nur Besitzer), `test-lokal.sh` (Prüfung gegen echte lokale PocketBase) |
+| `server/` | Eigene PocketBase für den Abgleich auf der NAS: `docker-compose.yml` (Container `fahrtenbuch`, Port 8091), Migrationen `pb_migrations/1764680000_fahrtenbuch.js` (Tabellen `fb_*`, nur Besitzer) und `1764770000_fahrtenbuch_anzeige.js` (nur Dashboard: `users.email` presentable, sonst zeigt `owner` „N/A“), `test-lokal.sh` (Prüfung gegen echte lokale PocketBase inkl. owner) |
 | `docs/SYNC_PLAN.md` | Entscheidungen des Nutzers zum Abgleich Tablet + Handy |
 | `.github/workflows/android.yml` | Baut bei PRs (Tests + unsignierte APK) und bei Merge auf `main` (Tests + signierte APK + GitHub-Release `v1.0.<Laufnummer>`) |
 
@@ -98,10 +98,10 @@ GPS-Strecke je Arbeitsbeginn/-ende (±45 Min.) und Übernachtungsplätzen), `Tra
 | `SettingsSync.kt` | gemeinsame Einstellungen und Lesepositionen |
 | `SyncSetup.kt` | erster Abgleich: `plan` (NAS leer → hochladen; NAS voll → holen bzw. fragen), vorher Sicherung; Aufzeichnungsgerät + Erinnerungen aus |
 | `SyncRunner.kt` | ein Abgleich zur Zeit, `SyncState` für die Anzeige, danach `WorkController.onRemoteChange` |
-| `PocketBaseClient.kt`, `PocketBaseRemote.kt` | HTTP (OkHttp): prüfen, anmelden, verlängern, Liste nach `updated,id`, Batch-Upsert mit fester Id (`recordId` = Hash aus Konto/Tabelle/Schlüssel), Realtime-Abo; bei 401 neu anmelden |
+| `PocketBaseClient.kt`, `PocketBaseRemote.kt` | HTTP (OkHttp), **Antwort wird komplett im IO-Thread gelesen** (`call` → `HttpResult`, nie `Response` zurückgeben): prüfen, anmelden, verlängern, Liste nach `updated,id`, Batch-Upsert mit fester Id (`recordId` = Hash aus Konto/Tabelle/Schlüssel), Realtime-Abo; bei 401 neu anmelden |
 | `TailscaleGuard.kt` | eigene Sperre: nur 100.64.0.0/10, fd7a:115c:a1e0::/48 (auch Namen, die dorthin zeigen); Adresse vereinheitlichen (Port 8091) |
 | `Realtime.kt` | Live-Verbindung (SSE) mit Neuverbindung |
-| `SyncManager.kt` | App-Seite: Anmelden/Einrichten, Abgleich nach Änderungen/Öffnen/Netz, Live im Vordergrund, Sicherung vor erstem Abgleich, Abmelden |
+| `SyncManager.kt` | App-Seite (öffentliche suspend-Funktionen laufen per `withContext(io)` nie im Hauptthread): Anmelden/Einrichten, Abgleich nach Änderungen/Öffnen/Netz, Live im Vordergrund, Sicherung vor erstem Abgleich, Abmelden |
 | `SyncWorker.kt`, `SyncService.kt` | WorkManager (Netz-Rückkehr, stündlich); Vordergrund-Dienst `specialUse` nur auf dem Aufzeichnungsgerät (Live-Verbindung) |
 | `SecretStore.kt` | Passwort verschlüsselt (AndroidKeyStore, AES-GCM) |
 | `SyncStatusText.kt` | Statuszeile („Abgeglichen vor 2 Min.“, „Offline – 3 Änderungen warten“) |
@@ -281,12 +281,18 @@ Hinweise für die Cloud-Umgebung:
 - Abgleich gegen eine echte PocketBase prüfen: `server/test-lokal.sh` (installiert PocketBase per `go install`,
   Migration hin/zurück, Regeln mit fremdem Konto, dann `RealPocketBaseTest` mit zwei simulierten Geräten; ohne
   die Umgebungsvariablen `FB_PB_*` wird dieser Test übersprungen). `migrate down` fragt nach – Skript antwortet `y`.
+- Netzwerk im Hauptthread: Robolectric wirft keine NetworkOnMainThreadException. `MainThreadSyncTest` prüft per
+  OkHttp-`EventListener`, dass kein Netzwerkschritt (auch nicht das Lesen der Antwort) im Hauptthread läuft.
 - Zwei Geräte im Test: `sync/TestDevice` (eigene In-Memory-Datenbank mit `AppDatabase.SYNC_CALLBACK`, eigene
   Einstellungen per `Settings(context, prefsName)`) gegen `sync/FakeRemote` (nachgebaute NAS).
 - Datendateien in `assets/` werden mit den Skripten in `android/tools/` erzeugt (Quellen und Lizenzen im
   Kopf der Skripte); die Ergebnisdateien sind eingecheckt.
 
 ## Zuletzt geändert
+
+- **Korrektur Abgleich:** „NetworkOnMainThreadException“ beim ersten Abgleich behoben (Antwort wurde im Hauptthread
+  gelesen); Test `MainThreadSyncTest`. Dashboard zeigte bei `owner` „N/A“, obwohl gesetzt – Zusatz-Migration
+  `1764770000_fahrtenbuch_anzeige.js`; `test-lokal.sh` prüft owner in allen Tabellen.
 
 - **Abgleich Tablet + Handy über die eigene NAS (DB v9, Backup-Format unverändert 8):** eigene PocketBase
   (`server/`, Port 8091, Tabellen `fb_*` mit `owner`), Einstellungen → „Abgleich“ (Testen, Anmelden, Status, Jetzt

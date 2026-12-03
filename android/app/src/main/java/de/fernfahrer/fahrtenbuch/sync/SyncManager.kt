@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Abgleich mit der eigenen NAS in der App: Anmeldung, erster Abgleich, Abgleich nach Änderungen,
@@ -36,6 +37,10 @@ class SyncManager(
     private val work: WorkController,
     private val backupData: suspend () -> BackupData,
     private val secrets: SecretStore = KeystoreSecretStore(context),
+    /** NAS-Client je Adresse (im Test mit nachgebautem Server). */
+    private val clientFactory: (String) -> PocketBaseClient = { PocketBaseClient(it) },
+    /** Hier laufen alle Netzwerk-, Datenbank- und Dateizugriffe – nie im Hauptthread. */
+    private val io: kotlin.coroutines.CoroutineContext = Dispatchers.IO,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -97,7 +102,7 @@ class SyncManager(
     @Synchronized
     private fun client(url: String): PocketBaseClient {
         cachedClient?.let { (u, c) -> if (u == url) return c }
-        return PocketBaseClient(url).also { cachedClient = url to it }
+        return clientFactory(url).also { cachedClient = url to it }
     }
 
     private val auth = object : AuthSession {
@@ -125,12 +130,12 @@ class SyncManager(
     // ---------------------------------------------------------------------------------------------
 
     /** Jetzt abgleichen (Knopf, Öffnen der App). Klappt es nicht, wird bei Netz-Rückkehr nachgeholt. */
-    suspend fun syncNow(): SyncState {
-        if (account.value == null) return runner.state.value
+    suspend fun syncNow(): SyncState = withContext(io) {
+        if (account.value == null) return@withContext runner.state.value
         runner.sync()
         val s = runner.state.value
         if (s is SyncState.Failed) SyncWorker.enqueueRetry(context)
-        return s
+        s
     }
 
     /** Bald abgleichen (mehrere Auslöser kurz hintereinander werden zusammengefasst). */
@@ -185,17 +190,17 @@ class SyncManager(
     @Volatile private var pending: PendingLogin? = null
 
     /** „Testen“: Läuft unter der Adresse die Fahrtenbuch-PocketBase? Gibt die vereinheitlichte Adresse zurück. */
-    suspend fun testServer(input: String): String {
+    suspend fun testServer(input: String): String = withContext(io) {
         val url = TailscaleGuard.normalizeAddress(input) ?: throw SyncException.BadAddress()
         client(url).check()
-        return url
+        url
     }
 
     /**
      * Anmelden und herausfinden, wie der erste Abgleich läuft. Noch wird nichts geändert; bei
      * [SyncSetup.Plan.ASK_REPLACE] muss der Nutzer zuerst bestätigen ([finishSetup]).
      */
-    suspend fun beginSetup(input: String, email: String, password: String): SyncSetup.Plan {
+    suspend fun beginSetup(input: String, email: String, password: String): SyncSetup.Plan = withContext(io) {
         val url = testServer(input)
         val c = client(url)
         val login = c.login(email.trim(), password)
@@ -205,7 +210,7 @@ class SyncManager(
             override val token = login.token
             override suspend fun renew() = throw SyncException.LoginFailed()
         }, settings.deviceId)
-        return SyncSetup(store, settings, ::backupBeforeSync).plan(probe)
+        SyncSetup(store, settings, ::backupBeforeSync).plan(probe)
     }
 
     fun cancelSetup() {
@@ -213,7 +218,7 @@ class SyncManager(
     }
 
     /** Erster Abgleich nach Bestätigung. Gibt eine Meldung für die Anzeige zurück. */
-    suspend fun finishSetup(plan: SyncSetup.Plan): String {
+    suspend fun finishSetup(plan: SyncSetup.Plan): String = withContext(io) {
         val p = pending ?: throw SyncException.NotLoggedIn()
         val setup = SyncSetup(store, settings, ::backupBeforeSync)
         setupRunning = true
@@ -245,7 +250,7 @@ class SyncManager(
             else -> if (plan == SyncSetup.Plan.UPLOAD_ALL) "Abgleich eingerichtet – deine Daten liegen jetzt auch auf der NAS."
             else "Abgleich eingerichtet – die Daten von der NAS sind jetzt auf diesem Gerät."
         }
-        return if (backupFile != null) "$result Vorher gesichert: $backupFile" else result
+        if (backupFile != null) "$result Vorher gesichert: $backupFile" else result
     }
 
     /** Abmelden: Die Daten bleiben auf dem Gerät, die App arbeitet wieder nur lokal. */

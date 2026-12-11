@@ -1,6 +1,7 @@
 package de.fernfahrer.fahrtenbuch.domain
 
 import de.fernfahrer.fahrtenbuch.data.MilestoneEntity
+import java.time.LocalDate
 
 /**
  * Merkt sich erreichte Meilensteine und entscheidet, welche als Meldung erscheinen.
@@ -12,6 +13,7 @@ class MilestoneTracker(
     private val store: suspend (List<MilestoneEntity>) -> Unit,
     private val isInitialized: () -> Boolean,
     private val setInitialized: () -> Unit,
+    private val today: () -> LocalDate = { LocalDate.now() },
 ) {
     @Volatile private var silentNext = false
 
@@ -28,11 +30,17 @@ class MilestoneTracker(
         val silent = !isInitialized() || silentNext
         setInitialized()
         silentNext = false
-        // Mehrere gleichzeitig: höchstens die drei neuesten zeigen
-        return if (silent) emptyList() else fresh.takeLast(MAX_AT_ONCE)
+        // Länger zurückliegende (z. B. nach einem Update neu dazugekommene Meilensteine oder nachgetragene
+        // alte Daten) still freischalten. Mehrere gleichzeitig: höchstens die drei neuesten zeigen.
+        if (silent) return emptyList()
+        val since = today().minusDays(RECENT_DAYS)
+        return fresh.filter { !it.achievedOn!!.isBefore(since) }.takeLast(MAX_AT_ONCE)
     }
 
     companion object {
         const val MAX_AT_ONCE = 3
+
+        /** Nur Meilensteine melden, die höchstens so viele Tage zurück erreicht wurden. */
+        const val RECENT_DAYS = 14L
     }
 }

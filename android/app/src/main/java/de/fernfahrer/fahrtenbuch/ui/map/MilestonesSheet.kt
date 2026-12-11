@@ -21,6 +21,8 @@ import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -44,6 +46,8 @@ internal fun Milestones.Group.icon(): ImageVector = when (this) {
     Milestones.Group.COUNTRIES -> Icons.Rounded.Flag
     Milestones.Group.NIGHTS -> Icons.Rounded.Bedtime
     Milestones.Group.TOURS -> Icons.Rounded.LocalShipping
+    Milestones.Group.BORDERS -> Icons.Rounded.SwapHoriz
+    Milestones.Group.WORK -> Icons.Rounded.Schedule
 }
 
 /** Übersicht aller Meilensteine: erreichte mit Datum, offene ausgegraut mit Fortschritt. */

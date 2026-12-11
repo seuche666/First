@@ -52,6 +52,7 @@ fun MapScreen(mainVm: MainViewModel) {
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as? de.fernfahrer.fahrtenbuch.FahrtenbuchApp
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var showMilestones by remember { mutableStateOf(false) }
+    var showWork by remember { mutableStateOf(false) }
 
     val hint: MapHint? = when {
         !mapSettings.trackingEnabled -> MapHint("aus", Icons.Rounded.Route, TrackingTexts.TRACKING_OFF, "Einschalten") {
@@ -82,6 +83,7 @@ fun MapScreen(mainVm: MainViewModel) {
                 },
                 onPlaceClick = { selectedPlaceId = it.place.id },
                 onOpenMilestones = { showMilestones = true },
+                onOpenWork = { showWork = true },
                 achievedMilestones = milestones.count { it.achieved },
                 moving = movingPlace,
                 onMoveDone = { lat, lon ->
@@ -147,4 +149,9 @@ fun MapScreen(mainVm: MainViewModel) {
         )
     }
     if (showMilestones) MilestonesSheet(milestones, onDismiss = { showMilestones = false })
+    if (showWork) {
+        val shifts by mainVm.shifts.collectAsStateWithLifecycle()
+        val now by mainVm.now.collectAsStateWithLifecycle()
+        WorkSheet(shifts = shifts, now = now, onDismiss = { showWork = false })
+    }
 }

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.BedtimeOff
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.Badge
@@ -69,6 +70,7 @@ internal fun FogMap(
     onToggleOvernights: () -> Unit,
     onPlaceClick: (OvernightPlace) -> Unit,
     onOpenMilestones: () -> Unit,
+    onOpenWork: () -> Unit,
     achievedMilestones: Int,
     /** Platz, der gerade versetzt wird (Karte unter dem Symbol verschieben), sonst null. */
     moving: OvernightPlace? = null,
@@ -219,6 +221,9 @@ internal fun FogMap(
                 BadgedBox(badge = { if (achievedMilestones > 0) Badge { Text(achievedMilestones.toString()) } }) {
                     Icon(Icons.Rounded.EmojiEvents, contentDescription = "Meilensteine")
                 }
+            }
+            SmallFloatingActionButton(onClick = onOpenWork) {
+                Icon(Icons.Rounded.Schedule, contentDescription = "Arbeitszeit")
             }
             SmallFloatingActionButton(
                 onClick = onToggleOvernights,

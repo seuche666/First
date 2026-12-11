@@ -33,7 +33,7 @@ Grundsatz: **`data/`** speichert, **`domain/`** rechnet (reine Logik ohne Androi
 (Zustand und Abläufe), weitere Dateien mit den einzelnen Karten/Bausteinen (nur Aussehen).
 
 **Start:** `FahrtenbuchApp.kt` (erzeugt alle Dienste, Sicherung vor Migration), `MainActivity.kt`
-(Einstieg, „Arbeit beenden“ aus der Benachrichtigung).
+(Einstieg, „Arbeit beenden“/„Arbeit beginnen“ aus der Benachrichtigung, Extra `EXTRA_AT` = Zeitpunkt des Ereignisses).
 
 **`data/` – Speichern**
 | Datei | Zuständig für |
@@ -70,11 +70,12 @@ Grundsatz: **`data/`** speichert, **`domain/`** rechnet (reine Logik ohne Androi
 | `EuroCalc.kt` | Euro-Berechnung: `ExpenseBook` (Tabelle je Jahr), `Nights` (Pauschale am **Tag mit „Übernachtung im LKW“** = Abend, an dem man sich schlafen legt; Ankunftstag nein; Kartenpunkt egal), `EuroCalc.summarize`/`perDay`/`missingYears`; fehlende Beträge = null, nie 0 € |
 | `TravelReport.kt` | monatliche Reisekostenabrechnung: `TravelReports.build` (Zeilen, Summen, fehlende Beträge, laufender Tag weggelassen), automatischer Reiseanlass `autoText` (je Arbeitsbeginn „Abfahrt <Ort>“, je Arbeitsende „Ankunft <Ort>“ am Tag des Geschehens, „Übernachtung …“ genau an Tagen mit Pauschale), Dateiname |
 | `WorkSplitter.kt` | Schichten an Mitternacht teilen, km anteilig verteilen |
-| `Stats.kt`, `Period.kt` | Auswertung je Woche/Monat/Jahr (Übernachtungen wie `Nights`, `shortDays` = eintägig unter 8 Std.) |
+| `Stats.kt`, `Period.kt` | Auswertung je Woche/Monat/Jahr (Übernachtungen wie `Nights`, `shortDays` = eintägig unter 8 Std.); `periodBars` = Balken je Zeitraum (km und Arbeitsstunden) |
 | `Countries.kt`, `Format.kt` | Ländernamen/Flaggen, deutsche Formatierung |
-| `Milestones.kt` | Meilensteine berechnen (mit Datum des Erreichens) |
-| `MilestoneInputs.kt` | Eingabe für die Meilensteine aus Tagen und GPS-Strecken |
-| `MilestoneTracker.kt` | neue Meilensteine speichern; erstes Mal und nach Wiederherstellen still |
+| `Milestones.kt` | Meilensteine berechnen (mit Datum des Erreichens): km, Länder (+ alle EU), Übernachtungen, Touren (Länge/Anzahl), Grenzübertritte, Arbeitsstunden, volle Tage, Tagesstrecke |
+| `MilestoneInputs.kt` | Eingabe für die Meilensteine aus Tagen, GPS-Strecken und Arbeitszeit; Grenzübertritte = Landwechsel in `days.countries` (auch über Nacht) |
+| `MilestoneTracker.kt` | neue Meilensteine speichern; erstes Mal und nach Wiederherstellen still; nur Meilensteine der letzten 14 Tage melden (neu dazugekommene alte still) |
+| `WorkStats.kt` | Arbeitszeit-Übersicht je Zeitraum (Summe, Arbeitstage, Durchschnitt, längste Schicht, Vorzeitraum, Balken in Std.) |
 | `geo/Geo.kt` | Entfernungen, Web-Mercator |
 | `geo/TrackFilter.kt` | welche GPS-Messung ein Streckenpunkt wird (30–50 m, ungenaue/Ausreißer verwerfen) |
 | `geo/TrackCodec.kt` | kompaktes Speicherformat der Punkte (Delta-Varint) |
@@ -122,12 +123,13 @@ GPS-Strecke je Arbeitsbeginn/-ende (±45 Min.) und Übernachtungsplätzen), `Tra
 | `ReportReminder.kt` | Erinnerung am 1. um 18 Uhr „Reisekostenabrechnung für … erstellen?“ (WorkManager, nachholen bis zum 7.), öffnet die Vorschau des Vormonats |
 | `AutoBackup.kt` | automatisches Backup: Fälligkeit, Schreiben, alte löschen, WorkManager-Auftrag (`AutoBackupWorker`, alle 6 Std. prüfen), Fehler-Benachrichtigung |
 | `ReminderScheduler.kt`, `ReminderReceiver.kt` | Erinnerung „Arbeit läuft seit 15 Std.“ |
+| `TruckBluetooth.kt` | Erinnerung über das LKW-Bluetooth: `TruckBluetoothRules` (Verbinden ohne Arbeit → „Arbeit beginnen?“, Trennen bei laufender Arbeit → „Läuft noch“/„Arbeit beenden“, Uhrzeit des Ereignisses bis 60 Min.), `TruckBluetoothReceiver` (ACL_CONNECTED/DISCONNECTED, im Manifest), Meldungen, gekoppelte Geräte. Gerät in `Settings.truckBluetooth` (nur dieses Gerät, nicht abgeglichen/gesichert) |
 | `BootReceiver.kt` | nach Neustart/Update Erinnerung und Aufzeichnung wiederherstellen |
 
 **`ui/` – Oberfläche**
 | Datei | Zuständig für |
 |---|---|
-| `AppRoot.kt` | Navigation, untere Leiste (nur Fahrtenbuch: Heute, Verlauf, Auswertung), Meilenstein-Meldung |
+| `AppRoot.kt` | Navigation, untere Leiste (nur Fahrtenbuch: Heute, Verlauf, Auswertung), Meilenstein-Meldung; **Tablet quer** (`isSplitScreen`: quer + kleinste Breite ≥ 600 dp): links Fahrtenbuch, rechts immer `MapScreen`, Kacheln im Kopf ausgeblendet |
 | `MainHeader.kt` | Kopfzeile: Titel, Zahnrad, Kacheln „Fahrtenbuch“/„Karte“ |
 | `MainViewModel.kt` | gemeinsamer Zustand und Aktionen (Arbeitszeit, km-Abfrage, Export, Sicherung, Einstellungen) |
 | `MilestoneState.kt` | Meilensteine und Warteschlange der Meldungen (Teil des `MainViewModel`) |
@@ -151,6 +153,7 @@ GPS-Strecke je Arbeitsbeginn/-ende (±45 Min.) und Übernachtungsplätzen), `Tra
 | `settings/SettingsScreen.kt` | Einstellungen (Fahrer, Sicherung, Regeln, Über), Dialoge |
 | `settings/WorkSettingsCard.kt`, `settings/MapSettingsCard.kt`, `settings/SettingsWidgets.kt` | Karten Arbeitszeit und Karte (inkl. Dieselverbrauch); Schalter/Berechtigungs-Hinweise |
 | `settings/AutoBackupSection.kt` | automatisches Backup im Bereich Datensicherung |
+| `settings/TruckBluetoothSetting.kt` | Auswahl des LKW-Bluetooth (gekoppelte Geräte, Berechtigung „Geräte in der Nähe“) in der Karte Arbeitszeit |
 | `settings/SyncSection.kt`, `settings/SyncViewModel.kt` | Abschnitt „Abgleich“: Adresse + „Testen“, Anmelden, Bestätigung erster Abgleich, Status, „Jetzt abgleichen“, Abmelden |
 | `expenses/ExpenseScreen.kt`, `expenses/ExpenseDialogs.kt`, `expenses/ExpenseViewModel.kt` | Spesentabelle (eigener Bildschirm, Route `spesentabelle?jahr=…`, aus den Einstellungen und „Betrag fehlt“): Jahr-Auswahl, Pauschale, Länderbeträge, Hinweis auf fehlende Beträge; Dialoge mit Euro-Feld |
 | `map/MapScreen.kt` | Kartenansicht (Aufbau, Hinweise, Statistik, Dialoge) |
@@ -159,6 +162,7 @@ GPS-Strecke je Arbeitsbeginn/-ende (±45 Min.) und Übernachtungsplätzen), `Tra
 | `map/FogRenderer.kt`, `map/FogOverlay.kt` | Nebel zeichnen (unabhängig von osmdroid) bzw. als osmdroid-Ebene |
 | `map/MapIcons.kt` | LKW- und Mond-Symbol |
 | `map/MapWidgets.kt` | Aufzeichnungs-Anzeige, Hinweiskarte, OSM-Namensnennung, drei Statistik-Kacheln |
+| `map/WorkSheet.kt` | Arbeitszeit-Übersicht (Uhr-Knopf auf der Karte), Inhalt `WorkOverview` |
 | `map/MilestonesSheet.kt`, `map/MilestoneCelebration.kt`, `map/OvernightSheet.kt` | Meilenstein-Übersicht, Meldung mit Animation, Übernachtungsplatz (Umbenennen, Versetzen, Löschen, Notizen, einzelne Übernachtungen) |
 | `map/TrackingPermissions.kt` | Berechtigungs-Stand und -Texte der Aufzeichnung |
 | `map/MapConfig.kt` | osmdroid: User-Agent, Kachel-Zwischenspeicher |
@@ -289,6 +293,12 @@ Hinweise für die Cloud-Umgebung:
   Kopf der Skripte); die Ergebnisdateien sind eingecheckt.
 
 ## Zuletzt geändert
+
+- **Vier Ideen in einem Update (ohne DB-/Backup-Änderung):** Arbeitszeit-Übersicht auf der Kartenseite (`WorkStats`,
+  `WorkSheet`, ohne Pausenabzug, nicht im Export); Meilensteine erweitert (Reihen weitergeführt, alle EU-Länder, Touren,
+  Grenzübertritte, Arbeitsstunden, volle Tage, Tagesstrecke); Erinnerung über das LKW-Bluetooth (`TruckBluetooth.kt`,
+  Berechtigung `BLUETOOTH_CONNECT`); Tablet quer geteilt (links Fahrtenbuch, rechts Karte). Tests
+  `WorkStatsAndMilestonesTest`, `TruckBluetoothTest`.
 
 - **Tourbeginn ändern:** Im Tour-Hinweis des Editors Knopf „Tourbeginn ändern“ (`Repository.changeTourStart`):
   früher → Tage dazwischen gehören zur Tour (auch aus einer anderen Tour, leere Tour wird gelöscht; fehlende Tage

@@ -41,6 +41,8 @@ internal fun MainHeader(
     onSelectBook: () -> Unit,
     onSelectMap: () -> Unit,
     onSettings: () -> Unit,
+    /** false = geteilter Bildschirm (Tablet quer): die Karte ist ohnehin rechts zu sehen. */
+    showViewTiles: Boolean = true,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
         Column(
@@ -53,10 +55,12 @@ internal fun MainHeader(
                     Icon(Icons.Rounded.Settings, contentDescription = "Einstellungen")
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ViewTile("Fahrtenbuch", Icons.AutoMirrored.Rounded.MenuBook, !mapSelected, onSelectBook, Modifier.weight(1f))
-                ViewTile("Karte", Icons.Rounded.Map, mapSelected, onSelectMap, Modifier.weight(1f))
+            if (showViewTiles) {
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ViewTile("Fahrtenbuch", Icons.AutoMirrored.Rounded.MenuBook, !mapSelected, onSelectBook, Modifier.weight(1f))
+                    ViewTile("Karte", Icons.Rounded.Map, mapSelected, onSelectMap, Modifier.weight(1f))
+                }
             }
         }
     }

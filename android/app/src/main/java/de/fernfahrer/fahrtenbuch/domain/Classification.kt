@@ -70,8 +70,16 @@ object Classifier {
     /** Mehr als 8 Stunden Abwesenheit für einen halben Tag bei eintägigen Fahrten (gesetzliche Regel). */
     const val MIN_MINUTES_SINGLE_DAY = 8 * 60
 
+    /** Ganzer Tag in Minuten (24:00). */
+    private const val DAY_END = 24 * 60
+
     /**
      * Ordnet einen Tag automatisch ein.
+     *
+     * Die eigenen Abwesenheitszeiten des Tages gehen vor: 00:00–24:00 („Seit Vortag weg“ und
+     * „Über Nacht weg“) ist immer ein voller Tag, auch ohne Tour (z. B. nach dem Nachtragen, wenn
+     * „Tour beginnen“ vergessen wurde). Ohne Tour ist ein Tag mit nur einem der beiden
+     * (An- oder Abreisetag mit Übernachtung) ein halber Tag, unabhängig von der Dauer.
      *
      * @param tourDays alle Tage der Tour, zu der der Tag gehört (inklusive des Tages selbst),
      *                 oder null, wenn der Tag zu keiner Tour gehört.
@@ -83,18 +91,30 @@ object Classifier {
         tourEnded: Boolean,
         rules: CountingRules = CountingRules(),
     ): AutoClassification {
-        if (tourDays.isNullOrEmpty()) return singleDay(day, rules)
+        if (day.startMinute <= 0 && day.endMinute >= DAY_END) {
+            return AutoClassification(DayType.FULL, "24 Stunden unterwegs (seit Vortag und über Nacht weg)")
+        }
+        if (tourDays.isNullOrEmpty()) return withoutTour(day, rules)
 
         val first = tourDays.minOf { it.date }
         val last = if (tourEnded) tourDays.maxOf { it.date } else null
 
         return when {
-            tourEnded && first == last -> singleDay(day, rules)
+            tourEnded && first == last -> withoutTour(day, rules)
             day.date == first -> AutoClassification(DayType.HALF, "Anreisetag der Tour")
             day.date == last -> AutoClassification(DayType.HALF, "Rückreisetag der Tour")
-            day.date.isBefore(first) || (last != null && day.date.isAfter(last)) -> singleDay(day, rules)
+            day.date.isBefore(first) || (last != null && day.date.isAfter(last)) -> withoutTour(day, rules)
             else -> AutoClassification(DayType.FULL, "24 Stunden unterwegs (Tag mitten in der Tour)")
         }
+    }
+
+    /** Tag ohne Tour: An-/Abreisetag laut Abwesenheitszeiten, sonst eintägige Fahrt. */
+    private fun withoutTour(day: DayEntity, rules: CountingRules): AutoClassification = when {
+        day.endMinute >= DAY_END && day.absenceMinutes > 0 ->
+            AutoClassification(DayType.HALF, "Anreisetag (über Nacht weg)")
+        day.startMinute <= 0 && day.absenceMinutes > 0 ->
+            AutoClassification(DayType.HALF, "Rückreisetag (seit Vortag weg)")
+        else -> singleDay(day, rules)
     }
 
     private fun singleDay(day: DayEntity, rules: CountingRules): AutoClassification = when {

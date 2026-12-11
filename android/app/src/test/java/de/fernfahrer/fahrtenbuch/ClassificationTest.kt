@@ -73,6 +73,58 @@ class ClassificationTest {
         assertEquals(true, c.isManual)
     }
 
+    // ---------- Abwesenheitszeiten des Tages (z. B. nachgetragen ohne Tour) ----------
+
+    @Test
+    fun ganzerTagOhneTourIstVoll() {
+        val d = day(1, "2026-12-08", start = 0, end = 1440)
+        val c = Classifier.classifyAll(listOf(d), emptyList()).single()
+        assertEquals(DayType.FULL, c.type)
+    }
+
+    @Test
+    fun ganzerTagNachVergessenemTourbeginnIstVoll() {
+        // Alte Tour am Montag nachträglich beendet, danach keine neue Tour: Di 00:00–24:00 zählt voll.
+        val tour = TourEntity(id = 3, ended = true)
+        val days = listOf(
+            day(1, "2026-12-04", start = 0, end = 18 * 60, tour = 3),
+            day(2, "2026-12-07", start = 6 * 60, end = 1440, tour = 3),
+            day(3, "2026-12-08", start = 0, end = 1440),
+            day(4, "2026-12-09", start = 0, end = 1440),
+            day(5, "2026-12-10", start = 0, end = 21 * 60 + 23),
+        )
+        val types = Classifier.classifyAll(days, listOf(tour)).associate { it.day.id to it.type }
+        assertEquals(DayType.HALF, types[2])
+        assertEquals(DayType.FULL, types[3])
+        assertEquals(DayType.FULL, types[4])
+        assertEquals(DayType.HALF, types[5])
+    }
+
+    @Test
+    fun ganzerTagAmTourendeIstVoll() {
+        val tour = TourEntity(id = 1, ended = true)
+        val days = listOf(day(1, "2026-03-02", start = 600, tour = 1), day(2, "2026-03-03", tour = 1))
+        val types = Classifier.classifyAll(days, listOf(tour)).associate { it.day.id to it.type }
+        assertEquals(DayType.HALF, types[1])
+        assertEquals(DayType.FULL, types[2])
+    }
+
+    @Test
+    fun anUndAbreiseOhneTourSindHalbAuchUnter8Stunden() {
+        val anreise = day(1, "2026-03-02", start = 20 * 60, end = 1440)
+        val abreise = day(2, "2026-03-03", start = 0, end = 5 * 60)
+        val types = Classifier.classifyAll(listOf(anreise, abreise), emptyList()).associate { it.day.id to it.type }
+        assertEquals(DayType.HALF, types[1])
+        assertEquals(DayType.HALF, types[2])
+    }
+
+    @Test
+    fun eintaegigeTourMitUebernachtungIstHalb() {
+        val tour = TourEntity(id = 1, ended = true)
+        val d = day(1, "2026-03-02", start = 20 * 60, end = 1440, tour = 1)
+        assertEquals(DayType.HALF, Classifier.classifyAll(listOf(d), listOf(tour)).single().type)
+    }
+
     // ---------- Firmenregel: eintägige Fahrten bis 8 Stunden als halber Tag ----------
 
     private val firmenregel = CountingRules(shortSingleDayAsHalf = true)

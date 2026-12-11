@@ -207,8 +207,8 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit = {}, onOpenExpenses: (
 
             item {
                 SectionCard(title = "So zählt die App", icon = Icons.AutoMirrored.Rounded.Rule) {
-                    RuleRow("Voller Tag", "24 Stunden von zu Hause weg – ein Tag mitten in einer mehrtägigen Tour.")
-                    RuleRow("Halber Tag", "An- oder Abreisetag einer Tour, oder eine eintägige Fahrt mit mehr als 8 Stunden Abwesenheit.")
+                    RuleRow("Voller Tag", "24 Stunden von zu Hause weg (00:00–24:00) – ein Tag mitten in einer mehrtägigen Tour, auch ohne Tour.")
+                    RuleRow("Halber Tag", "An- oder Abreisetag (über Nacht bzw. seit Vortag weg), oder eine eintägige Fahrt mit mehr als 8 Stunden Abwesenheit.")
                     RuleRow(
                         "Unter 8 Std.",
                         "Eintägige Fahrt mit 8 Stunden oder weniger: zählt in Auswertung und Jahresexport (Steuer) " +

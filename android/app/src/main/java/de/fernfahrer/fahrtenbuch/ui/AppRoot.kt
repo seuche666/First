@@ -9,6 +9,14 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.ui.platform.LocalConfiguration
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -31,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
@@ -101,21 +110,37 @@ internal fun NavHostController.switchTo(route: String) {
     }
 }
 
+/**
+ * Geteilter Bildschirm: Tablet im Querformat (kleinste Breite ab 600 dp). Links das Fahrtenbuch mit der
+ * unteren Leiste, rechts immer die Karte. Handys (auch quer) bleiben wie bisher.
+ */
+@Composable
+internal fun isSplitScreen(): Boolean {
+    val config = LocalConfiguration.current
+    return config.orientation == Configuration.ORIENTATION_LANDSCAPE && config.smallestScreenWidthDp >= 600
+}
+
 @Composable
 fun AppRoot() {
     val nav = rememberNavController()
     val vm: MainViewModel = viewModel(factory = MainViewModel.Factory)
     val snackbar = remember { SnackbarHostState() }
     val backStack by nav.currentBackStackEntryAsState()
-    // Zuletzt geöffnete Ansicht beim Start wieder zeigen
-    val startRoute = remember { if (vm.lastViewMap) MAP_ROUTE else Tab.HOME.route }
+    val split = isSplitScreen()
+    // Zuletzt geöffnete Ansicht beim Start wieder zeigen (im geteilten Bildschirm ist die Karte immer rechts)
+    val startRoute = remember { if (vm.lastViewMap && !split) MAP_ROUTE else Tab.HOME.route }
     val currentRoute = backStack?.destination?.route ?: startRoute
     val title = titleOf(currentRoute)
     val onMap = currentRoute == MAP_ROUTE
     val showBottomBar = Tab.entries.any { it.route == currentRoute }
     val celebration by vm.celebration.collectAsStateWithLifecycle()
 
-    LaunchedEffect(currentRoute) {
+    LaunchedEffect(currentRoute, split) {
+        // Geteilter Bildschirm: links nie die Karte (z. B. nach dem Drehen aus der Kartenansicht)
+        if (split) {
+            if (currentRoute == MAP_ROUTE) nav.switchTo(Tab.HOME.route)
+            return@LaunchedEffect
+        }
         if (currentRoute == MAP_ROUTE) vm.lastViewMap = true
         else if (Tab.entries.any { it.route == currentRoute }) vm.lastViewMap = false
     }
@@ -145,7 +170,9 @@ fun AppRoot() {
     }
 
     Box(Modifier.fillMaxSize()) {
+      Row(Modifier.fillMaxSize()) {
         Scaffold(
+            modifier = Modifier.weight(1f),
             contentWindowInsets = WindowInsets(0),
             snackbarHost = { SnackbarHost(snackbar) },
             topBar = {
@@ -156,6 +183,7 @@ fun AppRoot() {
                         onSelectBook = { nav.switchTo(Tab.HOME.route) },
                         onSelectMap = { nav.switchTo(MAP_ROUTE) },
                         onSettings = { nav.navigate(SETTINGS_ROUTE) { launchSingleTop = true } },
+                        showViewTiles = !split,
                     )
                 }
             },
@@ -258,6 +286,17 @@ fun AppRoot() {
                 }
             }
         }
+        if (split) {
+            VerticalDivider()
+            // Rechte Hälfte: die Karte, immer sichtbar
+            Box(
+                Modifier.weight(1f).fillMaxHeight().clipToBounds()
+                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.End)),
+            ) {
+                MapScreen(mainVm = vm)
+            }
+        }
+      }
         // „Meilenstein erreicht“ über allem
         MilestoneCelebration(
             milestone = celebration,

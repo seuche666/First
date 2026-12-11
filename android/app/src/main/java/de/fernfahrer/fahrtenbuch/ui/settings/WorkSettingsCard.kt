@@ -15,7 +15,13 @@ import de.fernfahrer.fahrtenbuch.ui.components.SectionCard
 
 /** Erinnerung bei langer Arbeitszeit und GPS-Ländererkennung. */
 @Composable
-internal fun WorkSettingsCard(work: WorkSettings, onChange: (WorkSettings) -> Unit) {
+internal fun WorkSettingsCard(
+    work: WorkSettings,
+    onChange: (WorkSettings) -> Unit,
+    truck: de.fernfahrer.fahrtenbuch.data.TruckBluetooth? = null,
+    onTruckChange: (de.fernfahrer.fahrtenbuch.data.TruckBluetooth?) -> Unit = {},
+    onMessage: (String) -> Unit = {},
+) {
     SectionCard(title = "Arbeitszeit", icon = Icons.Rounded.Work) {
         SettingSwitch(
             title = "Erinnerung bei langer Arbeitszeit",
@@ -53,5 +59,7 @@ internal fun WorkSettingsCard(work: WorkSettings, onChange: (WorkSettings) -> Un
                 anyGranted = true,
             )
         }
+        Spacer(Modifier.height(8.dp))
+        TruckBluetoothSetting(truck = truck, onChange = onTruckChange, onMessage = onMessage)
     }
 }

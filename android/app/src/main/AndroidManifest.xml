@@ -18,6 +18,10 @@
     <!-- Erinnerung bei langer Arbeitszeit -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Erinnerung über das Bluetooth des LKW (Verbinden/Trennen erkennen, gekoppelte Geräte auswählen) -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 
     <application
         android:name=".FahrtenbuchApp"
@@ -57,6 +61,16 @@
         <receiver
             android:name=".work.ReminderReceiver"
             android:exported="false" />
+
+        <!-- Nur Systemmeldungen (geschützt) und die eigene Aktion „Läuft noch“ -->
+        <receiver
+            android:name=".work.TruckBluetoothReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".work.BootReceiver"

@@ -132,6 +132,10 @@ class MainViewModel(
     }
 
     val workSettings: StateFlow<WorkSettings> = settings.work
+    /** Bluetooth des LKW für die Erinnerung „Arbeit beginnen/beenden?“ (nur dieses Gerät). */
+    val truckBluetooth: StateFlow<de.fernfahrer.fahrtenbuch.data.TruckBluetooth?> = settings.truckBluetooth
+    fun setTruckBluetooth(value: de.fernfahrer.fahrtenbuch.data.TruckBluetooth?) = settings.setTruckBluetooth(value)
+
     fun setWorkSettings(value: WorkSettings) {
         settings.setWorkSettings(value)
         viewModelScope.launch { work.onReminderSettingsChanged() }
@@ -214,6 +218,12 @@ class MainViewModel(
                 a.endWorkRequests.filterNotNull().collect { at ->
                     a.endWorkRequests.value = null
                     requestEndWork(at)
+                }
+            }
+            viewModelScope.launch {
+                a.startWorkRequests.filterNotNull().collect { at ->
+                    a.startWorkRequests.value = null
+                    startWork(at)
                 }
             }
         }

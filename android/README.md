@@ -22,9 +22,11 @@ im Ausland, dazu die gefahrenen Kilometer. Die App zählt nur, sie berechnet kei
 | **Verlauf** | Alle Tage nach Monaten mit Arbeitszeit, antippen zum Bearbeiten oder Löschen, Tage nachtragen. |
 | **Auswertung** | Woche, Monat, Jahr oder gesamt. Volle und halbe Tage in Deutschland und je Auslandsland, Tage gesamt, km, Diagramme „Tage pro Land“ und „Kilometer pro Tag/Woche/Monat/Jahr“. |
 | **Export** | Jahresübersicht als **PDF** und **CSV** (für Excel) über das Android-Teilen-Menü, mit Arbeitszeiten, Begründung je Tag und der aktiven Zählregel. |
-| **Bedienung** | Oben zwei Kacheln „Fahrtenbuch“ und „Karte“ zum Umschalten (die App merkt sich die zuletzt offene Ansicht), Zahnrad oben rechts für die Einstellungen. Untere Leiste im Fahrtenbuch: Heute, Verlauf, Auswertung; in der Kartenansicht ausgeblendet. |
+| **Bedienung** | Oben zwei Kacheln „Fahrtenbuch“ und „Karte“ zum Umschalten (die App merkt sich die zuletzt offene Ansicht), Zahnrad oben rechts für die Einstellungen. Untere Leiste im Fahrtenbuch: Heute, Verlauf, Auswertung; in der Kartenansicht ausgeblendet. **Tablet im Querformat:** Bildschirm geteilt, links das Fahrtenbuch mit der unteren Leiste, rechts immer die Karte. |
 | **Karte** | Fog-of-War-Karte: anfangs dunkelgrau verdeckt, überall wo du mit dem LKW gefahren bist freigelegt. Eigenes LKW-Symbol, das sich in Fahrtrichtung dreht. Übernachtungsplätze (Mond-Symbol, Stammplätze mit Anzahl). Darunter Strecke laut GPS und befahrene Länder. |
-| **Meilensteine** | Meldung mit Animation bei neuem Land, 1.000 – 100.000 km laut GPS, 10/50/100 Übernachtungen, erster Tour mit 5 Tagen; Übersicht in der Kartenansicht (Pokal-Knopf). |
+| **Meilensteine** | Meldung mit Animation bei neuem Land, 1.000 km – 1 Mio. km laut GPS, 5–30 Länder und alle EU-Länder, 10–1.000 Übernachtungen, Touren mit 5/10/14/21 Tagen und 10/50/100 Touren, 10/50/100 Grenzübertritte, 100–5.000 Arbeitsstunden, 50–365 volle Tage, 600/800 km an einem Tag; Übersicht in der Kartenansicht (Pokal-Knopf). |
+| **Arbeitszeit-Übersicht** | In der Kartenansicht (Uhr-Knopf): Stunden je Woche/Monat/Jahr/gesamt, Arbeitstage, Durchschnitt, längste Schicht, Vergleich zum Vorzeitraum, Diagramm. Nur zur Information, ohne Pausenabzug. |
+| **LKW-Bluetooth** | Einstellungen → Arbeitszeit: Bluetooth des LKW wählen. Verbinden ohne laufende Arbeit → „Arbeit beginnen?“; Trennen bei laufender Arbeit → „Läuft noch“ / „Arbeit beenden“ (öffnet die App mit der km-Abfrage). |
 | **Datensicherung** | Alle Daten (inkl. GPS-Strecken) als Datei speichern und wiederherstellen (für einen Handywechsel). |
 
 ### So ordnet die App Tage ein

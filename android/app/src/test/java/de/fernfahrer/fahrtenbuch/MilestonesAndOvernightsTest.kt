@@ -90,7 +90,7 @@ class MilestonesAndOvernightsTest {
     fun ersteAuswertungStillDanachNurNeueMeldungen() = runBlocking {
         val stored = ArrayList<MilestoneEntity>()
         var initialized = false
-        val tracker = MilestoneTracker({ stored.toList() }, { stored += it }, { initialized }, { initialized = true })
+        val tracker = MilestoneTracker({ stored.toList() }, { stored += it }, { initialized }, { initialized = true }, today = { start })
 
         fun input(km: Double, countries: String) = Milestones.evaluate(
             Milestones.Input(listOf(start to km * 1000), countries.split(',').associateWith { start }, emptyList(), emptyList()),

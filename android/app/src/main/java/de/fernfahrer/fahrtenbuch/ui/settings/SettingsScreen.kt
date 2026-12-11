@@ -65,6 +65,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit = {}, onOpenExpenses: (
     val pending by vm.pendingRestore.collectAsStateWithLifecycle()
     val reportReminder by vm.reportReminder.collectAsStateWithLifecycle()
     val work by vm.workSettings.collectAsStateWithLifecycle()
+    val truck by vm.truckBluetooth.collectAsStateWithLifecycle()
     val mapSettings by vm.mapSettings.collectAsStateWithLifecycle()
     val synced by vm.syncAccount.collectAsStateWithLifecycle()
     var confirmDeleteTracks by remember { mutableStateOf(false) }
@@ -192,7 +193,13 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit = {}, onOpenExpenses: (
             }
 
             item {
-                WorkSettingsCard(work = work, onChange = vm::setWorkSettings)
+                WorkSettingsCard(
+                    work = work,
+                    onChange = vm::setWorkSettings,
+                    truck = truck,
+                    onTruckChange = vm::setTruckBluetooth,
+                    onMessage = vm::showMessage,
+                )
             }
 
             item {

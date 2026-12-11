@@ -51,6 +51,9 @@ class FahrtenbuchApp : Application() {
     /** „Arbeit beenden“ aus der Benachrichtigung: Zeitpunkt des Tippens, bis die App ihn abholt. */
     val endWorkRequests = MutableStateFlow<LocalDateTime?>(null)
 
+    /** „Arbeit beginnen“ aus der LKW-Bluetooth-Meldung: Beginn-Zeitpunkt. */
+    val startWorkRequests = MutableStateFlow<LocalDateTime?>(null)
+
     /** Erinnerung an die Reisekostenabrechnung angetippt: Monat, dessen Vorschau geöffnet werden soll. */
     val reportRequests = MutableStateFlow<java.time.YearMonth?>(null)
 

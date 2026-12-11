@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.asStateFlow
 /** Anmeldung an der eigenen NAS (gerätebezogen; das Passwort liegt verschlüsselt im [de.fernfahrer.fahrtenbuch.sync.SecretStore]). */
 data class SyncAccount(val serverUrl: String, val email: String, val userId: String, val token: String)
 
+/** Gewähltes Bluetooth-Gerät des LKW (Adresse und angezeigter Name). */
+data class TruckBluetooth(val address: String, val name: String)
+
 /** Einfache Einstellungen, gespeichert in SharedPreferences. */
 class Settings(context: Context, prefsName: String = "einstellungen") {
     private val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
@@ -272,6 +275,24 @@ class Settings(context: Context, prefsName: String = "einstellungen") {
         get() = prefs.getBoolean(KEY_PLACES_IMPORTED, false)
         set(value) = prefs.edit().putBoolean(KEY_PLACES_IMPORTED, value).apply()
 
+    private val _truckBluetooth = MutableStateFlow(readTruckBluetooth())
+
+    /**
+     * Bluetooth des LKW (nur dieses Gerät, wird nicht abgeglichen und nicht gesichert): Verbinden →
+     * „Arbeit beginnen?“, Trennen → „Arbeit beenden?“. null = aus.
+     */
+    val truckBluetooth: StateFlow<TruckBluetooth?> = _truckBluetooth.asStateFlow()
+
+    private fun readTruckBluetooth(): TruckBluetooth? {
+        val address = prefs.getString(KEY_TRUCK_BT_ADDRESS, null)?.takeIf { it.isNotBlank() } ?: return null
+        return TruckBluetooth(address, prefs.getString(KEY_TRUCK_BT_NAME, "").orEmpty())
+    }
+
+    fun setTruckBluetooth(value: TruckBluetooth?) {
+        prefs.edit().putString(KEY_TRUCK_BT_ADDRESS, value?.address).putString(KEY_TRUCK_BT_NAME, value?.name).apply()
+        _truckBluetooth.value = value
+    }
+
     /** Zuletzt geöffnete Ansicht: true = Karte, false = Fahrtenbuch. */
     var lastViewMap: Boolean
         get() = prefs.getBoolean(KEY_LAST_VIEW_MAP, false)
@@ -355,5 +376,7 @@ class Settings(context: Context, prefsName: String = "einstellungen") {
         private const val KEY_AUTO_BACKUP_FOLDER = "auto_backup_ordner"
         private const val KEY_AUTO_BACKUP_LAST = "auto_backup_zuletzt"
         private const val KEY_PLACES_IMPORTED = "uebernachtungsplaetze_uebernommen"
+        private const val KEY_TRUCK_BT_ADDRESS = "lkw_bluetooth_adresse"
+        private const val KEY_TRUCK_BT_NAME = "lkw_bluetooth_name"
     }
 }

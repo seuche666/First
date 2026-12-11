@@ -50,7 +50,7 @@ import kotlin.math.pow
 
 /** Säulendiagramm (z. B. Kilometer pro Woche) mit sanfter Wachstums-Animation. */
 @Composable
-fun BarChart(bars: List<ChartBar>, modifier: Modifier = Modifier) {
+fun BarChart(bars: List<ChartBar>, modifier: Modifier = Modifier, unit: String = "km") {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(bars) {
         progress.snapTo(0f)
@@ -64,7 +64,7 @@ fun BarChart(bars: List<ChartBar>, modifier: Modifier = Modifier) {
     val maxValue = niceMax(bars.maxOfOrNull { it.value } ?: 0)
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = labelColor, fontSize = 10.sp)
     val valueStyle = MaterialTheme.typography.labelSmall.copy(color = valueColor, fontSize = 9.sp)
-    val description = bars.joinToString(", ") { "${it.label}: ${it.value} km" }
+    val description = bars.joinToString(", ") { "${it.label}: ${it.value} $unit" }
 
     Canvas(modifier.fillMaxWidth().height(200.dp).semantics { contentDescription = description }) {
         val bottomLabel = 22.dp.toPx()

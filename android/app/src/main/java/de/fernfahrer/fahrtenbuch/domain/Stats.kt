@@ -85,14 +85,23 @@ object Stats {
     /** km-Balken: Woche → Tage, Monat → Kalenderwochen, Jahr → Monate, Gesamt → Jahre. */
     fun kmBars(days: List<ClassifiedDay>, period: Period): List<ChartBar> {
         val inPeriod = days.filter { period.contains(it.day.date) }
-        fun kmOn(filter: (LocalDate) -> Boolean) = inPeriod.filter { filter(it.day.date) }.sumOf { it.day.distanceKm ?: 0 }
+        return periodBars(period, inPeriod.map { it.day.date }) { filter ->
+            inPeriod.filter { filter(it.day.date) }.sumOf { it.day.distanceKm ?: 0 }
+        }
+    }
 
-        return when (period.type) {
+    /**
+     * Balken für einen Zeitraum: Woche → Tage, Monat → Kalenderwochen, Jahr → Monate, Gesamt → Jahre.
+     * @param dates Tage mit Werten (nur für „Gesamt“: erstes bis letztes Jahr)
+     * @param sumOn Summe aller Werte, deren Datum die Bedingung erfüllt
+     */
+    fun periodBars(period: Period, dates: Collection<LocalDate>, sumOn: ((LocalDate) -> Boolean) -> Int): List<ChartBar> =
+        when (period.type) {
             PeriodType.WEEK -> {
                 val start = period.start!!
                 (0L until 7L).map { i ->
                     val d = start.plusDays(i)
-                    ChartBar(Format.weekdayShort(d), kmOn { it == d })
+                    ChartBar(Format.weekdayShort(d), sumOn { it == d })
                 }
             }
             PeriodType.MONTH -> {
@@ -103,23 +112,22 @@ object Stats {
                     val we = ws.plusDays(6)
                     bars += ChartBar(
                         "KW ${ws.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}",
-                        kmOn { !it.isBefore(ws) && !it.isAfter(we) },
+                        sumOn { !it.isBefore(ws) && !it.isAfter(we) && period.contains(it) },
                     )
                     weekStart = weekStart.plusWeeks(1)
                 }
                 bars
             }
             PeriodType.YEAR -> (1..12).map { m ->
-                ChartBar(Format.monthShort(m), kmOn { it.monthValue == m })
+                ChartBar(Format.monthShort(m), sumOn { it.year == period.anchor.year && it.monthValue == m })
             }
             PeriodType.ALL -> {
-                val years = inPeriod.map { it.day.date.year }
+                val years = dates.map { it.year }
                 if (years.isEmpty()) {
                     listOf(ChartBar(LocalDate.now().year.toString(), 0))
                 } else {
-                    (years.min()..years.max()).map { y -> ChartBar(y.toString(), kmOn { it.year == y }) }
+                    (years.min()..years.max()).map { y -> ChartBar(y.toString(), sumOn { it.year == y }) }
                 }
             }
         }
-    }
 }

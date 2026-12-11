@@ -7,6 +7,8 @@ import de.fernfahrer.fahrtenbuch.domain.Countries
 import de.fernfahrer.fahrtenbuch.domain.MilestoneInputs
 import de.fernfahrer.fahrtenbuch.domain.MilestoneTracker
 import de.fernfahrer.fahrtenbuch.domain.Milestones
+import de.fernfahrer.fahrtenbuch.domain.WorkSplitter
+import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -36,7 +38,10 @@ class MilestoneState(
 ) {
     /** Aus den Daten berechneter Stand aller Meilensteine. */
     private val evaluated: StateFlow<List<Milestones.Status>?> =
-        combine(repo.classifiedDays, trackMeta) { days, meta -> Milestones.evaluate(MilestoneInputs.from(days, meta), Countries::label) }
+        combine(repo.classifiedDays, trackMeta, repo.shifts) { days, meta, shifts ->
+            val work = WorkSplitter.byDate(shifts.filter { !it.running }, LocalDateTime.now())
+            Milestones.evaluate(MilestoneInputs.from(days, meta, workByDate = work), Countries::label)
+        }
             .flowOn(Dispatchers.Default)
             .stateIn(scope, SharingStarted.Eagerly, null)
 

@@ -130,7 +130,7 @@ class ExpenseTableTest {
             DayEntity(2, mo.plusDays(1), 0, 1440, "DE", null, null, tourId = 1).withCountries(listOf("DE", "NL")),
             DayEntity(3, mo.plusDays(2), 0, 1440, "BE", null, null, tourId = 1).withCountries(listOf("BE", "FR")),
             DayEntity(4, mo.plusDays(3), 0, 900, "DE", null, null, tourId = 1),
-            DayEntity(5, LocalDate.parse("2025-05-05"), 0, 1440, "PL", null, null),
+            DayEntity(5, LocalDate.parse("2025-05-05"), 300, 1200, "PL", null, null),
         )
         val classified = Classifier.classifyAll(days, listOf(TourEntity(1, ended = true)))
         val rates = listOf(

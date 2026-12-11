@@ -64,7 +64,7 @@ Grundsatz: **`data/`** speichert, **`domain/`** rechnet (reine Logik ohne Androi
 **`domain/` – Logik ohne Android**
 | Datei | Zuständig für |
 |---|---|
-| `Classification.kt` | `Classifier`: voller/halber Tag, Firmenregel (nur für die Reisekostenabrechnung), Übernachtung im LKW |
+| `Classification.kt` | `Classifier`: voller/halber Tag, Firmenregel (nur für die Reisekostenabrechnung), Übernachtung im LKW. Abwesenheitszeiten gehen vor: 00:00–24:00 = immer voll (auch ohne Tour), ohne Tour 00:00–… bzw. …–24:00 = halb (An-/Abreise) |
 | `DayCountries.kt` | mehrere Länder pro Tag; **zentrale Regel** `countingCountry(day)` = letztes ausländisches Land (Ausland hat Vorrang), sonst DE; überall über `ClassifiedDay.country` nutzen |
 | `Expenses.kt` | `Euro` (Eingabe „14,00“ ↔ Cent, `money` „1.234,56 €“), `ExpenseRate`, `ExpenseTables` (Kopierquelle, auswählbare Jahre, Länder ohne Betrag) |
 | `EuroCalc.kt` | Euro-Berechnung: `ExpenseBook` (Tabelle je Jahr), `Nights` (Pauschale am **Tag mit „Übernachtung im LKW“** = Abend, an dem man sich schlafen legt; Ankunftstag nein; Kartenpunkt egal), `EuroCalc.summarize`/`perDay`/`missingYears`; fehlende Beträge = null, nie 0 € |
@@ -289,6 +289,9 @@ Hinweise für die Cloud-Umgebung:
   Kopf der Skripte); die Ergebnisdateien sind eingecheckt.
 
 ## Zuletzt geändert
+
+- **Korrektur Voll/Halb:** Tage mit 00:00–24:00 („Seit Vortag weg“ + „Über Nacht weg“) zählen immer voll, auch
+  ohne Tour (vorher nur nach Stunden = halb, z. B. nach vergessenem „Tour beginnen“); An-/Abreisetage ohne Tour halb.
 
 - **Korrektur Abgleich:** „NetworkOnMainThreadException“ beim ersten Abgleich behoben (Antwort wurde im Hauptthread
   gelesen); Test `MainThreadSyncTest`. Dashboard zeigte bei `owner` „N/A“, obwohl gesetzt – Zusatz-Migration

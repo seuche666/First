@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -19,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +36,7 @@ internal fun missingText(s: EditorState): String {
 }
 
 @Composable
-internal fun TourBanner(s: EditorState) {
+internal fun TourBanner(s: EditorState, onChangeStart: () -> Unit) {
     val text = when (s.mode) {
         EditorMode.TOUR_START -> "Heute beginnt deine Tour. Der erste Tag zählt als Anreisetag (halber Tag). " +
             "Die Arbeitszeit beginnt automatisch mit."
@@ -48,10 +50,24 @@ internal fun TourBanner(s: EditorState) {
         ),
         shape = MaterialTheme.shapes.large,
     ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.LocalShipping, null)
-            Spacer(Modifier.width(12.dp))
-            Text(text, style = MaterialTheme.typography.bodyMedium)
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.LocalShipping, null)
+                Spacer(Modifier.width(12.dp))
+                Text(text, style = MaterialTheme.typography.bodyMedium)
+            }
+            s.tourNotice?.let {
+                Spacer(Modifier.height(8.dp))
+                Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            }
+            // Nur bei einer schon gespeicherten Tour (nicht beim Starten einer neuen).
+            if (s.tourId != null) {
+                TextButton(onClick = onChangeStart, modifier = Modifier.align(Alignment.End)) {
+                    Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Tourbeginn ändern")
+                }
+            }
         }
     }
 }

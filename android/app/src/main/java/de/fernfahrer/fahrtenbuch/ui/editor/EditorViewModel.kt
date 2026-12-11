@@ -11,6 +11,7 @@ import de.fernfahrer.fahrtenbuch.FahrtenbuchApp
 import de.fernfahrer.fahrtenbuch.data.DayEntity
 import de.fernfahrer.fahrtenbuch.data.Repository
 import de.fernfahrer.fahrtenbuch.data.StartResult
+import de.fernfahrer.fahrtenbuch.data.TourStartResult
 import de.fernfahrer.fahrtenbuch.data.WorkShiftEntity
 import de.fernfahrer.fahrtenbuch.domain.Classifier
 import de.fernfahrer.fahrtenbuch.domain.CountingRules
@@ -311,6 +312,34 @@ class EditorViewModel(
             }
         }
     }
+
+    /** Tourbeginn nachträglich ändern (sofort gespeichert, unabhängig von „Speichern“). */
+    fun changeTourStart(newStart: LocalDate) {
+        val tourId = _state.value.tourId ?: return
+        viewModelScope.launch {
+            val result = repo.changeTourStart(tourId, newStart)
+            val notice = when (result) {
+                is TourStartResult.Changed -> buildString {
+                    append("Tourbeginn ist jetzt ${Format.weekdayDate(newStart)}.")
+                    val joined = result.added + result.filled
+                    if (joined > 0) append(" ${days(joined)} gehören jetzt zur Tour")
+                    if (result.filled > 0) append(" (davon ${days(result.filled)} neu als 00:00–24:00 ergänzt)")
+                    if (joined > 0) append(".")
+                    if (result.removed > 0) append(" ${days(result.removed)} gehören nicht mehr zur Tour.")
+                }
+                TourStartResult.Unchanged -> "Die Tour beginnt schon am ${Format.weekdayDate(newStart)}."
+                TourStartResult.AfterEnd -> "Der Beginn kann nicht nach dem letzten Tag der Tour liegen."
+                TourStartResult.NoTour -> "Die Tour gibt es nicht mehr."
+            }
+            // Der bearbeitete Tag kann dadurch die Tour gewechselt oder verlassen haben.
+            val s = _state.value
+            val newTourId = if (s.id > 0) repo.getDay(s.id)?.tourId else s.tourId
+            _state.update { it.copy(tourId = newTourId, tourNotice = notice) }
+            loadTourContext()
+        }
+    }
+
+    private fun days(n: Int) = if (n == 1) "1 Tag" else "$n Tage"
 
     fun delete() {
         val day = original ?: return

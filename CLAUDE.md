@@ -50,8 +50,8 @@ Grundsatz: **`data/`** speichert, **`domain/`** rechnet (reine Logik ohne Androi
 | `OvernightImport.kt` | einmalige Übernahme der bis v5 berechneten Übernachtungsplätze (ohne heute) nach Update/Wiederherstellen alter Sicherung |
 | `FahrtenbuchDao.kt`, `TrackDao.kt`, `StopDao.kt` | Datenbank-Abfragen (Tage/Touren/Schichten, Strecken, Standorte/Meilensteine/Übernachtungsplätze) |
 | `Converters.kt` | Datum ↔ Text für Room |
-| `Repository.kt` | gesamte Speicherlogik für Tage, Touren, Arbeitsschichten (Arbeit beginnen/beenden, km-Übernahme, Tour beenden), Länder per GPS/Grenzübertritt, Übernachtungsplätze, Export/Import aller Daten |
-| `RepositoryResults.kt` | Ergebnis-Typen `StartResult`, `EndTourResult` |
+| `Repository.kt` | gesamte Speicherlogik für Tage, Touren, Arbeitsschichten (Arbeit beginnen/beenden, km-Übernahme, Tour beenden, Tourbeginn nachträglich ändern `changeTourStart`), Länder per GPS/Grenzübertritt, Übernachtungsplätze, Export/Import aller Daten |
+| `RepositoryResults.kt` | Ergebnis-Typen `StartResult`, `EndTourResult`, `TourStartResult` |
 | `TrackRepository.kt`, `TrackChunks.kt` | Strecken speichern/laden; Streckenstück aus Punkten bauen |
 | `Settings.kt` | Einstellungen (SharedPreferences), u. a. Name (`driverName`, in der App „Name“), Verbrauch, automatisches Backup (Ordner-URI, letztes Backup), Erinnerung an die Abrechnung; `rules` ist fest die gesetzliche Regel. Abgleich: `SyncAccount` (Adresse, E-Mail, Konto, Token), `deviceId`, gemeinsame Einstellungen `SHARED_KEYS` (`onSharedChange`, `applyShared`), Aufzeichnungsgerät (`recordingDevice`, `claimRecordingIfEnabled`, `applyRecordingDevice`), Lesepositionen |
 | `BackupModels.kt` | Datenmodelle der Sicherung (`BackupData` inkl. `expenseYears`, `WorkSettings`, `MapSettings` mit Verbrauch, `AutoBackupSettings`, `LegacyWork`) |
@@ -289,6 +289,10 @@ Hinweise für die Cloud-Umgebung:
   Kopf der Skripte); die Ergebnisdateien sind eingecheckt.
 
 ## Zuletzt geändert
+
+- **Tourbeginn ändern:** Im Tour-Hinweis des Editors Knopf „Tourbeginn ändern“ (`Repository.changeTourStart`):
+  früher → Tage dazwischen gehören zur Tour (auch aus einer anderen Tour, leere Tour wird gelöscht; fehlende Tage
+  00:00–24:00), später → Tage davor ohne Tour. Test `TourStartTest`.
 
 - **Korrektur Voll/Halb:** Tage mit 00:00–24:00 („Seit Vortag weg“ + „Über Nacht weg“) zählen immer voll, auch
   ohne Tour (vorher nur nach Stunden = halb, z. B. nach vergessenem „Tour beginnen“); An-/Abreisetage ohne Tour halb.

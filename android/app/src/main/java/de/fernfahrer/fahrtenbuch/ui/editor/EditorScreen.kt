@@ -62,6 +62,7 @@ fun EditorScreen(
     val recent by mainVm.recentCountries.collectAsStateWithLifecycle()
 
     var pickDate by rememberSaveable { mutableStateOf(false) }
+    var pickTourStart by rememberSaveable { mutableStateOf(false) }
     var pickStart by rememberSaveable { mutableStateOf(false) }
     var pickEnd by rememberSaveable { mutableStateOf(false) }
     /** Länderauswahl: -2 = geschlossen, -1 = Land hinzufügen, sonst Index des zu ersetzenden Landes. */
@@ -143,7 +144,7 @@ fun EditorScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TourBanner(s)
+            TourBanner(s, onChangeStart = { pickTourStart = true })
 
             // Datum
             BigField(
@@ -185,6 +186,12 @@ fun EditorScreen(
         DatePickerDialogFor(s.date, onDismiss = { pickDate = false }) {
             pickDate = false
             vm.setDate(it)
+        }
+    }
+    if (pickTourStart) {
+        DatePickerDialogFor(s.tourStart ?: s.date, onDismiss = { pickTourStart = false }) {
+            pickTourStart = false
+            vm.changeTourStart(it)
         }
     }
     if (pickStart) {

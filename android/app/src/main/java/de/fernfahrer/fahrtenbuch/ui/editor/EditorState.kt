@@ -40,6 +40,8 @@ data class EditorState(
     /** Automatische Einordnung beruht auf der Firmenregel. */
     val autoCompanyRule: Boolean = false,
     val missingDates: List<LocalDate> = emptyList(),
+    /** Meldung nach „Tourbeginn ändern“ (im Tour-Hinweis angezeigt). */
+    val tourNotice: String? = null,
     val fillGaps: Boolean = true,
     /** Arbeitszeit an diesem Tag (Anteile der Schichten). */
     val work: List<WorkPortion> = emptyList(),

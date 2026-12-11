@@ -105,6 +105,81 @@ class Repository(
         }
     }
 
+    /**
+     * Ändert nachträglich den ersten Tag einer Tour (z. B. „Tour beginnen“ vergessen oder zu spät gedrückt).
+     * - früherer Beginn: alle Tage von [newStart] bis zum bisherigen Beginn gehören zur Tour; vorhandene Einträge
+     *   werden übernommen (auch aus einer anderen Tour – die wird gelöscht, wenn sie dadurch leer ist), fehlende
+     *   Tage als 00:00–24:00 ergänzt.
+     * - späterer Beginn: Tage vor [newStart] gehören zu keiner Tour mehr (die Einträge bleiben erhalten).
+     * [today] begrenzt den Beginn einer laufenden Tour.
+     */
+    suspend fun changeTourStart(tourId: Long, newStart: LocalDate, today: LocalDate = LocalDate.now()): TourStartResult =
+        db.withTransaction {
+            val tour = dao.getTour(tourId) ?: return@withTransaction TourStartResult.NoTour
+            val days = dao.getDaysOfTour(tourId)
+            val first = days.minOfOrNull { it.date } ?: return@withTransaction TourStartResult.NoTour
+            val last = days.maxOf { it.date }
+            val latest = if (tour.ended) last else maxOf(last, today)
+            if (newStart.isAfter(latest)) return@withTransaction TourStartResult.AfterEnd
+            when {
+                newStart == first -> TourStartResult.Unchanged
+                newStart.isBefore(first) -> {
+                    var added = 0
+                    var filled = 0
+                    val emptied = mutableSetOf<Long>()
+                    var d = newStart
+                    while (d.isBefore(first)) {
+                        val existing = dao.getDayByDate(d)
+                        if (existing == null) {
+                            val previous = dao.getDayBefore(d)
+                            dao.insertDay(
+                                DayEntity(
+                                    date = d,
+                                    startMinute = 0,
+                                    endMinute = 24 * 60,
+                                    countryCode = previous?.lastCountry ?: Stats.HOME_COUNTRY,
+                                    note = "Automatisch ergänzt",
+                                    tourId = tourId,
+                                ),
+                            )
+                            filled++
+                        } else if (existing.tourId != tourId) {
+                            existing.tourId?.let { emptied += it }
+                            dao.updateDay(existing.copy(tourId = tourId))
+                            added++
+                        }
+                        d = d.plusDays(1)
+                    }
+                    for (other in emptied) {
+                        if (dao.getDaysOfTour(other).isEmpty()) dao.deleteTour(other)
+                    }
+                    TourStartResult.Changed(added, filled, 0)
+                }
+                else -> {
+                    val before = days.filter { it.date.isBefore(newStart) }
+                    before.forEach { dao.updateDay(it.copy(tourId = null)) }
+                    // Fehlt der neue erste Tag noch, wird er wie ein Tourtag angelegt.
+                    var filled = 0
+                    if (days.none { it.date == newStart } && dao.getDayByDate(newStart) == null) {
+                        val previous = dao.getDayBefore(newStart)
+                        dao.insertDay(
+                            DayEntity(
+                                date = newStart, startMinute = 0, endMinute = 24 * 60,
+                                countryCode = previous?.lastCountry ?: Stats.HOME_COUNTRY,
+                                note = "Automatisch ergänzt", tourId = tourId,
+                            ),
+                        )
+                        filled = 1
+                    } else {
+                        dao.getDayByDate(newStart)?.takeIf { it.tourId == null }?.let {
+                            dao.updateDay(it.copy(tourId = tourId))
+                        }
+                    }
+                    TourStartResult.Changed(0, filled, before.size)
+                }
+            }
+        }
+
     /** Löscht einen Tag. Eine Tour ohne Tage wird ebenfalls gelöscht. */
     suspend fun deleteDay(day: DayEntity) = db.withTransaction {
         dao.deleteDay(day)
